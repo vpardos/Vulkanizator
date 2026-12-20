@@ -19,7 +19,7 @@ set(CMAKE_AUTOUIC ON)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Core Widgets Network Svg)
+find_package(Qt6 REQUIRED COMPONENTS Core Widgets Network)
 
 if(VULKANIZATOR_BUILD_TESTS)
     find_package(Qt6 COMPONENTS Test)
@@ -110,7 +110,6 @@ endif()
 target_link_libraries(vulkanizator PRIVATE
     vulkanizator_core
     Qt6::Widgets
-    Qt6::Svg
 )
 
 vkiz_apply_warnings(vulkanizator)

@@ -29,6 +29,10 @@ jobs:
           "tag=$tag" >> $env:GITHUB_OUTPUT
           Write-Host "Packaging Vulkanizator $tag"
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Validate Compatibility DB Schema
         shell: pwsh
         run: |
@@ -40,7 +44,6 @@ jobs:
         with:
           version: "6.8.3"
           arch: "win64_msvc2022_64"
-          modules: "qtsvg"
           cache: true
 
       - name: Setup MSVC environment

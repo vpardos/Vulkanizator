@@ -71,7 +71,7 @@ Note that DXVK, DXVK-gplasync, VKD3D-Proton, and Mesa3D Zink are primarily devel
 - CMake 3.24+
 - Ninja (recommended)
 - C++20 compiler (MinGW-w64 UCRT64 GCC 12+ or MSVC 2022)
-- Qt 6 (Core, Widgets, Network, Svg, and Test for unit tests)
+- Qt 6 (Core, Widgets, Network, and Test for unit tests)
 - Optional: 7-Zip (fallback if Windows `tar.exe` lacks `.7z` support on older Windows 10 builds)
 
 ### Build with CMake Presets
