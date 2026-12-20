@@ -1,0 +1,669 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-20",
+  "games": [
+    {
+      "id": "gta-iv",
+      "title": "Grand Theft Auto IV: The Complete Edition",
+      "steamAppId": "12210",
+      "epicAppName": null,
+      "executables": ["GTAIV.exe"],
+      "graphicsApis": ["dx9"],
+      "status": "verified",
+      "antiCheat": {
+        "type": null,
+        "blocksTranslationLayers": false,
+        "offlineBypassPossible": false,
+        "details": "Single-player game without anti-cheat restrictions."
+      },
+      "recommendedLayer": "dxvk-gplasync",
+      "recommendedApis": ["d3d9"],
+      "dxvkConf": {
+        "d3d9.maxFrameLatency": "1",
+        "dxvk.enableAsync": "true"
+      },
+      "envVars": {},
+      "notes": "Significantly improves frame pacing and reduces CPU overhead compared to native D3D9 on Windows."
+    },
+    {
+      "id": "fallout-new-vegas",
+      "title": "Fallout: New Vegas",
+      "steamAppId": "22380",
+      "epicAppName": "FalloutNewVegas",
+      "executables": ["FalloutNV.exe"],
+      "graphicsApis": ["dx9"],
+      "status": "verified",
+      "antiCheat": {
+        "type": null,
+        "blocksTranslationLayers": false,
+        "offlineBypassPossible": false,
+        "details": "Single-player game with no anti-cheat."
+      },
+      "recommendedLayer": "dxvk",
+      "recommendedApis": ["d3d9"],
+      "dxvkConf": {},
+      "envVars": {},
+      "notes": "Works well with DXVK D3D9 on Windows 10/11. May conflict with certain ENB binaries if both wrap d3d9.dll."
+    },
+    {
+      "id": "skyrim-le",
+      "title": "The Elder Scrolls V: Skyrim",
+      "steamAppId": "72850",
+      "epicAppName": null,
+      "executables": ["TESV.exe"],
+      "graphicsApis": ["dx9"],
+      "status": "verified",
+      "antiCheat": {
+        "type": null,
+        "blocksTranslationLayers": false,
+        "offlineBypassPossible": false,
+        "details": "Single-player game with no anti-cheat."
+      },
+      "recommendedLayer": "dxvk",
+      "recommendedApis": ["d3d9"],
+      "dxvkConf": {},
+      "envVars": {},
+      "notes": "Greatly improves draw-call heavy scenes on AMD and Intel drivers. Avoid combining with conflicting d3d9.dll mods."
+    },
+    {
+      "id": "assassins-creed-origins",
+      "title": "Assassin's Creed Origins",
+      "steamAppId": "582160",
+      "epicAppName": null,
+      "executables": ["ACOrigins.exe"],
+      "graphicsApis": ["dx11"],
+      "status": "verified",
+      "antiCheat": {
+        "type": null,
+        "blocksTranslationLayers": false,
+        "offlineBypassPossible": false,
+        "details": "Single-player game; no multiplayer anti-cheat."
+      },
+      "recommendedLayer": "dxvk-gplasync",
+      "recommendedApis": ["d3d11", "dxgi"],
+      "dxvkConf": {
+        "dxvk.enableAsync": "true"
+      },
+      "envVars": {},
+      "notes": "DXVK dramatically reduces DX11 driver overhead and stutter in cities, especially on AMD GPUs."
+    },
+    {
+      "id": "assassins-creed-odyssey",
+      "title": "Assassin's Creed Odyssey",
+      "steamAppId": "812140",
+      "epicAppName": null,
+      "executables": ["ACOdyssey.exe"],
+      "graphicsApis": ["dx11"],
+      "status": "verified",
+      "antiCheat": {
+        "type": null,
+        "blocksTranslationLayers": false,
+        "offlineBypassPossible": false,
+        "details": "Single-player game; no multiplayer anti-cheat."
+      },
+      "recommendedLayer": "dxvk-gplasync",
+      "recommendedApis": ["d3d11", "dxgi"],
+      "dxvkConf": {
+        "dxvk.enableAsync": "true"
+      },
+      "envVars": {},
+      "notes": "Commonly yields higher minimum framerates and smoother frametimes on Windows when using DXVK."
+    },
+    {
+      "id": "batman-arkham-knight",
+      "title": "Batman: Arkham Knight",
+      "steamAppId": "208650",
+      "epicAppName": "BatmanArkhamKnight",
+      "executables": ["BatmanAK.exe"],
+      "graphicsApis": ["dx11"],
+      "status": "verified",
+      "antiCheat": {
+        "type": null,
+        "blocksTranslationLayers": false,
+        "offlineBypassPossible": false,
+        "details": "Single-player game without anti-cheat."
+      },
+      "recommendedLayer": "dxvk-gplasync",
+      "recommendedApis": ["d3d11", "dxgi"],
+      "dxvkConf": {
+        "dxvk.enableAsync": "true"
+      },
+      "envVars": {},
+      "notes": "Install into Binaries\\Win64\\ next to BatmanAK.exe. Often reduces traversal stutter."
+    },
+    {
+      "id": "borderlands-2",
+      "title": "Borderlands 2",
+      "steamAppId": "49520",
+      "epicAppName": "Dodo",
+      "executables": ["Borderlands2.exe"],
+      "graphicsApis": ["dx9"],
+      "status": "verified",
+      "antiCheat": {
+        "type": null,
+        "blocksTranslationLayers": false,
+        "offlineBypassPossible": false,
+        "details": "Co-op game without tamper-blocking anti-cheat."
+      },
+      "recommendedLayer": "dxvk",
+      "recommendedApis": ["d3d9"],
+      "dxvkConf": {},
+      "envVars": {},
+      "notes": "Install into Binaries\\Win32\\ next to Borderlands2.exe. Use 32-bit DXVK."
+    },
+    {
+      "id": "the-witcher-2",
+      "title": "The Witcher 2: Assassins of Kings Enhanced Edition",
+      "steamAppId": "20920",
+      "epicAppName": null,
+      "executables": ["witcher2.exe"],
+      "graphicsApis": ["dx9"],
+      "status": "verified",
+      "antiCheat": {
+        "type": null,
+        "blocksTranslationLayers": false,
+        "offlineBypassPossible": false,
+        "details": "Single-player game with no anti-cheat."
+      },
+      "recommendedLayer": "dxvk",
+      "recommendedApis": ["d3d9"],
+      "dxvkConf": {},
+      "envVars": {},
+      "notes": "Install into bin\\ next to witcher2.exe (32-bit DXVK d3d9.dll)."
+    },
+    {
+      "id": "dishonored-2",
+      "title": "Dishonored 2",
+      "steamAppId": "403640",
+      "epicAppName": null,
+      "executables": ["Dishonored2.exe"],
+      "graphicsApis": ["dx11"],
+      "status": "playable",
+      "antiCheat": {
+        "type": null,
+        "blocksTranslationLayers": false,
+        "offlineBypassPossible": false,
+        "details": "Single-player game with no anti-cheat."
+      },
+      "recommendedLayer": "dxvk-gplasync",
+      "recommendedApis": ["d3d11", "dxgi"],
+      "dxvkConf": {
+        "dxvk.enableAsync": "true"
+      },
+      "envVars": {},
+      "notes": "Helps smooth out DX11 frame pacing issues in Void Engine."
+    },
+    {
+      "id": "crysis",
+      "title": "Crysis",
+      "steamAppId": "17300",
+      "epicAppName": null,
+      "executables": ["Crysis.exe", "Crysis64.exe"],
+      "graphicsApis": ["dx9", "dx10"],
+      "status": "verified",
+      "antiCheat": {
+        "type": null,
+        "blocksTranslationLayers": false,
+        "offlineBypassPossible": false,
+        "details": "Single-player campaign does not use anti-cheat."
+      },
+      "recommendedLayer": "dxvk",
+      "recommendedApis": ["d3d9", "d3d10core", "dxgi"],
+      "dxvkConf": {},
+      "envVars": {},
+      "notes": "Excellent DX9/DX10 compatibility; helps legacy CryEngine performance on modern GPUs."
+    },
+    {
+      "id": "a-hat-in-time",
+      "title": "A Hat in Time",
+      "steamAppId": "253230",
+      "epicAppName": null,
+      "executables": ["HatinTimeGame.exe"],
+      "graphicsApis": ["dx9"],
+      "status": "verified",
+      "antiCheat": {
+        "type": null,
+        "blocksTranslationLayers": false,
+        "offlineBypassPossible": false,
+        "details": "No anti-cheat restrictions."
+      },
+      "recommendedLayer": "dxvk",
+      "recommendedApis": ["d3d9"],
+      "dxvkConf": {},
+      "envVars": {},
+      "notes": "Install into Binaries\\Win64\\ next to HatinTimeGame.exe."
+    },
+    {
+      "id": "dark-souls-ptde",
+      "title": "DARK SOULS: Prepare To Die Edition",
+      "steamAppId": "211420",
+      "epicAppName": null,
+      "executables": ["DATA.exe"],
+      "graphicsApis": ["dx9"],
+      "status": "playable",
+      "antiCheat": {
+        "type": null,
+        "blocksTranslationLayers": false,
+        "offlineBypassPossible": false,
+        "details": "Online servers are discontinued; no active anti-cheat."
+      },
+      "recommendedLayer": "dxvk",
+      "recommendedApis": ["d3d9"],
+      "dxvkConf": {},
+      "envVars": {},
+      "notes": "Note: DSfix also hooks d3d9.dll — chain-load carefully if using both."
+    },
+    {
+      "id": "nfs-most-wanted-2005",
+      "title": "Need for Speed: Most Wanted (2005)",
+      "steamAppId": null,
+      "epicAppName": null,
+      "executables": ["speed.exe"],
+      "graphicsApis": ["dx9"],
+      "status": "verified",
+      "antiCheat": {
+        "type": null,
+        "blocksTranslationLayers": false,
+        "offlineBypassPossible": false,
+        "details": "Legacy single-player game without anti-cheat."
+      },
+      "recommendedLayer": "dxvk",
+      "recommendedApis": ["d3d9"],
+      "dxvkConf": {},
+      "envVars": {},
+      "notes": "32-bit DX9 game; DXVK resolves many modern Windows driver graphical glitches."
+    },
+    {
+      "id": "cyberpunk-2077",
+      "title": "Cyberpunk 2077",
+      "steamAppId": "1091500",
+      "epicAppName": "Ginger",
+      "executables": ["Cyberpunk2077.exe"],
+      "graphicsApis": ["dx12"],
+      "status": "issues",
+      "antiCheat": {
+        "type": null,
+        "blocksTranslationLayers": false,
+        "offlineBypassPossible": false,
+        "details": "Single-player game without anti-cheat."
+      },
+      "recommendedLayer": "vkd3d-proton",
+      "recommendedApis": ["d3d12", "dxgi"],
+      "dxvkConf": {},
+      "envVars": {},
+      "notes": "Experimental on Windows. Requires DXVK dxgi.dll paired with VKD3D-Proton. Native DX12 is typically faster on modern Windows drivers."
+    },
+    {
+      "id": "control",
+      "title": "Control Ultimate Edition",
+      "steamAppId": "870780",
+      "epicAppName": "Calluna",
+      "executables": ["Control_DX12.exe", "Control_DX11.exe"],
+      "graphicsApis": ["dx11", "dx12"],
+      "status": "playable",
+      "antiCheat": {
+        "type": null,
+        "blocksTranslationLayers": false,
+        "offlineBypassPossible": false,
+        "details": "Single-player game without anti-cheat."
+      },
+      "recommendedLayer": "dxvk",
+      "recommendedApis": ["d3d11", "dxgi"],
+      "dxvkConf": {},
+      "envVars": {},
+      "notes": "DX11 executable works reliably with DXVK; DX12 executable can be tested with VKD3D-Proton + DXVK dxgi.dll."
+    },
+    {
+      "id": "red-dead-redemption-2",
+      "title": "Red Dead Redemption 2",
+      "steamAppId": "1174180",
+      "epicAppName": "Heather",
+      "executables": ["RDR2.exe"],
+      "graphicsApis": ["dx12", "vulkan"],
+      "status": "issues",
+      "antiCheat": {
+        "type": null,
+        "blocksTranslationLayers": false,
+        "offlineBypassPossible": false,
+        "details": "Story mode has no kernel anti-cheat; avoid custom DLLs in Red Dead Online."
+      },
+      "recommendedLayer": "vkd3d-proton",
+      "recommendedApis": ["d3d12", "dxgi"],
+      "dxvkConf": {},
+      "envVars": {},
+      "notes": "Game already includes a native Vulkan renderer in graphics settings, which is strongly recommended over VKD3D-Proton."
+    },
+    {
+      "id": "elden-ring",
+      "title": "ELDEN RING",
+      "steamAppId": "1245620",
+      "epicAppName": null,
+      "executables": ["eldenring.exe"],
+      "graphicsApis": ["dx12"],
+      "status": "anticheat_blocked",
+      "antiCheat": {
+        "type": "Easy Anti-Cheat",
+        "blocksTranslationLayers": true,
+        "offlineBypassPossible": true,
+        "details": "Easy Anti-Cheat blocks custom d3d12.dll/dxgi.dll in online play. Only offline single-player testing is safe if EAC is not active."
+      },
+      "recommendedLayer": "vkd3d-proton",
+      "recommendedApis": ["d3d12", "dxgi"],
+      "dxvkConf": {},
+      "envVars": {},
+      "notes": "Do NOT install translation layers for online multiplayer. Marked anticheat_blocked for safety."
+    },
+    {
+      "id": "doom-2016",
+      "title": "DOOM (2016)",
+      "steamAppId": "379720",
+      "epicAppName": null,
+      "executables": ["DOOMx64.exe", "DOOMx64vk.exe"],
+      "graphicsApis": ["opengl", "vulkan"],
+      "status": "playable",
+      "antiCheat": {
+        "type": null,
+        "blocksTranslationLayers": false,
+        "offlineBypassPossible": false,
+        "details": "No kernel anti-cheat restricting graphics DLLs."
+      },
+      "recommendedLayer": "zink",
+      "recommendedApis": ["opengl32"],
+      "dxvkConf": {},
+      "envVars": {
+        "GALLIUM_DRIVER": "zink",
+        "MESA_LOADER_DRIVER_OVERRIDE": "zink"
+      },
+      "notes": "Game natively includes a Vulkan backend (DOOMx64vk.exe), which is preferred. Zink works on DOOMx64.exe for testing."
+    },
+    {
+      "id": "wolfenstein-tno",
+      "title": "Wolfenstein: The New Order",
+      "steamAppId": "201810",
+      "epicAppName": "cb4464e3e33949c79b5b3b9f5b1f0f64",
+      "executables": ["WolfNewOrder_x64.exe"],
+      "graphicsApis": ["opengl"],
+      "status": "playable",
+      "antiCheat": {
+        "type": null,
+        "blocksTranslationLayers": false,
+        "offlineBypassPossible": false,
+        "details": "Single-player OpenGL game without anti-cheat."
+      },
+      "recommendedLayer": "zink",
+      "recommendedApis": ["opengl32"],
+      "dxvkConf": {},
+      "envVars": {
+        "GALLIUM_DRIVER": "zink",
+        "MESA_LOADER_DRIVER_OVERRIDE": "zink"
+      },
+      "notes": "Useful for AMD/Intel users experiencing legacy OpenGL issues. Launch with Zink environment variables enabled."
+    },
+    {
+      "id": "quake-2",
+      "title": "Quake II",
+      "steamAppId": "2320",
+      "epicAppName": null,
+      "executables": ["quake2.exe", "quake2_x64.exe"],
+      "graphicsApis": ["opengl"],
+      "status": "verified",
+      "antiCheat": {
+        "type": null,
+        "blocksTranslationLayers": false,
+        "offlineBypassPossible": false,
+        "details": "No anti-cheat."
+      },
+      "recommendedLayer": "zink",
+      "recommendedApis": ["opengl32"],
+      "dxvkConf": {},
+      "envVars": {
+        "GALLIUM_DRIVER": "zink",
+        "MESA_LOADER_DRIVER_OVERRIDE": "zink"
+      },
+      "notes": "Classic OpenGL title suitable for verifying Mesa3D Zink installation."
+    },
+    {
+      "id": "minecraft-java",
+      "title": "Minecraft: Java Edition",
+      "steamAppId": null,
+      "epicAppName": null,
+      "executables": ["javaw.exe"],
+      "graphicsApis": ["opengl"],
+      "status": "playable",
+      "antiCheat": {
+        "type": null,
+        "blocksTranslationLayers": false,
+        "offlineBypassPossible": false,
+        "details": "No kernel anti-cheat; multiplayer servers use server-side checks."
+      },
+      "recommendedLayer": "zink",
+      "recommendedApis": ["opengl32"],
+      "dxvkConf": {},
+      "envVars": {
+        "GALLIUM_DRIVER": "zink",
+        "MESA_LOADER_DRIVER_OVERRIDE": "zink"
+      },
+      "notes": "Place Mesa3D DLLs next to the Java runtime's bin\\javaw.exe used by your launcher and set Zink environment variables."
+    },
+    {
+      "id": "portal-2",
+      "title": "Portal 2",
+      "steamAppId": "620",
+      "epicAppName": null,
+      "executables": ["portal2.exe"],
+      "graphicsApis": ["dx9", "opengl"],
+      "status": "verified",
+      "antiCheat": {
+        "type": null,
+        "blocksTranslationLayers": false,
+        "offlineBypassPossible": false,
+        "details": "Co-op/single-player Source title without strict proxy DLL blocking."
+      },
+      "recommendedLayer": "dxvk",
+      "recommendedApis": ["d3d9"],
+      "dxvkConf": {},
+      "envVars": {},
+      "notes": "Install 32-bit DXVK into bin\\ (or run with Zink if using OpenGL mode)."
+    },
+    {
+      "id": "valorant",
+      "title": "VALORANT",
+      "steamAppId": null,
+      "epicAppName": null,
+      "executables": ["VALORANT-Win64-Shipping.exe"],
+      "graphicsApis": ["dx11"],
+      "status": "anticheat_blocked",
+      "antiCheat": {
+        "type": "Riot Vanguard",
+        "blocksTranslationLayers": true,
+        "offlineBypassPossible": false,
+        "details": "Kernel-level Vanguard anti-cheat strictly blocks unsigned/custom proxy DLLs and may result in account suspension."
+      },
+      "recommendedLayer": null,
+      "recommendedApis": [],
+      "dxvkConf": {},
+      "envVars": {},
+      "notes": "Do NOT install translation layers."
+    },
+    {
+      "id": "counter-strike-2",
+      "title": "Counter-Strike 2",
+      "steamAppId": "730",
+      "epicAppName": null,
+      "executables": ["cs2.exe"],
+      "graphicsApis": ["dx11", "vulkan"],
+      "status": "anticheat_blocked",
+      "antiCheat": {
+        "type": "VAC / Trusted Mode",
+        "blocksTranslationLayers": true,
+        "offlineBypassPossible": false,
+        "details": "Trusted Mode blocks unsigned DLL injection into cs2.exe. Use the built-in '-vulkan' launch option instead."
+      },
+      "recommendedLayer": null,
+      "recommendedApis": [],
+      "dxvkConf": {},
+      "envVars": {},
+      "notes": "CS2 supports native Vulkan officially via Steam launch option '-vulkan'."
+    },
+    {
+      "id": "apex-legends",
+      "title": "Apex Legends",
+      "steamAppId": "1172470",
+      "epicAppName": null,
+      "executables": ["r5apex.exe", "r5apex_dx12.exe"],
+      "graphicsApis": ["dx11", "dx12"],
+      "status": "anticheat_blocked",
+      "antiCheat": {
+        "type": "Easy Anti-Cheat",
+        "blocksTranslationLayers": true,
+        "offlineBypassPossible": false,
+        "details": "Easy Anti-Cheat prevents launching with modified d3d11.dll/dxgi.dll and carries ban risk."
+      },
+      "recommendedLayer": null,
+      "recommendedApis": [],
+      "dxvkConf": {},
+      "envVars": {},
+      "notes": "Do NOT install translation layers."
+    },
+    {
+      "id": "fortnite",
+      "title": "Fortnite",
+      "steamAppId": null,
+      "epicAppName": "Fortnite",
+      "executables": ["FortniteClient-Win64-Shipping.exe"],
+      "graphicsApis": ["dx11", "dx12"],
+      "status": "anticheat_blocked",
+      "antiCheat": {
+        "type": "Easy Anti-Cheat / BattlEye",
+        "blocksTranslationLayers": true,
+        "offlineBypassPossible": false,
+        "details": "Kernel-level anti-cheat blocks proxy DLLs and can cause account bans."
+      },
+      "recommendedLayer": null,
+      "recommendedApis": [],
+      "dxvkConf": {},
+      "envVars": {},
+      "notes": "Do NOT install translation layers."
+    },
+    {
+      "id": "rainbow-six-siege",
+      "title": "Tom Clancy's Rainbow Six Siege",
+      "steamAppId": "359550",
+      "epicAppName": null,
+      "executables": ["RainbowSix.exe", "RainbowSix_Vulkan.exe"],
+      "graphicsApis": ["dx11", "dx12", "vulkan"],
+      "status": "anticheat_blocked",
+      "antiCheat": {
+        "type": "BattlEye",
+        "blocksTranslationLayers": true,
+        "offlineBypassPossible": false,
+        "details": "BattlEye blocks custom graphics proxy DLLs and may trigger kicks or bans."
+      },
+      "recommendedLayer": null,
+      "recommendedApis": [],
+      "dxvkConf": {},
+      "envVars": {},
+      "notes": "Do NOT install translation layers."
+    },
+    {
+      "id": "destiny-2",
+      "title": "Destiny 2",
+      "steamAppId": "1085660",
+      "epicAppName": null,
+      "executables": ["destiny2.exe"],
+      "graphicsApis": ["dx11"],
+      "status": "anticheat_blocked",
+      "antiCheat": {
+        "type": "BattlEye",
+        "blocksTranslationLayers": true,
+        "offlineBypassPossible": false,
+        "details": "BattlEye strictly blocks custom DLLs such as DXVK and can result in permanent bans."
+      },
+      "recommendedLayer": null,
+      "recommendedApis": [],
+      "dxvkConf": {},
+      "envVars": {},
+      "notes": "Do NOT install translation layers."
+    },
+    {
+      "id": "call-of-duty",
+      "title": "Call of Duty",
+      "steamAppId": "1938090",
+      "epicAppName": null,
+      "executables": ["cod.exe"],
+      "graphicsApis": ["dx12"],
+      "status": "anticheat_blocked",
+      "antiCheat": {
+        "type": "RICOCHET",
+        "blocksTranslationLayers": true,
+        "offlineBypassPossible": false,
+        "details": "Kernel-level RICOCHET anti-cheat blocks modified graphics DLLs and poses severe ban risk."
+      },
+      "recommendedLayer": null,
+      "recommendedApis": [],
+      "dxvkConf": {},
+      "envVars": {},
+      "notes": "Do NOT install translation layers."
+    },
+    {
+      "id": "pubg-battlegrounds",
+      "title": "PUBG: BATTLEGROUNDS",
+      "steamAppId": "578080",
+      "epicAppName": null,
+      "executables": ["TslGame.exe"],
+      "graphicsApis": ["dx11", "dx12"],
+      "status": "anticheat_blocked",
+      "antiCheat": {
+        "type": "BattlEye / Wellbia Zakynthos",
+        "blocksTranslationLayers": true,
+        "offlineBypassPossible": false,
+        "details": "Multi-layer kernel anti-cheat blocks proxy DLLs and carries ban risk."
+      },
+      "recommendedLayer": null,
+      "recommendedApis": [],
+      "dxvkConf": {},
+      "envVars": {},
+      "notes": "Do NOT install translation layers."
+    },
+    {
+      "id": "rust",
+      "title": "Rust",
+      "steamAppId": "252490",
+      "epicAppName": null,
+      "executables": ["RustClient.exe"],
+      "graphicsApis": ["dx11"],
+      "status": "anticheat_blocked",
+      "antiCheat": {
+        "type": "Easy Anti-Cheat",
+        "blocksTranslationLayers": true,
+        "offlineBypassPossible": false,
+        "details": "Easy Anti-Cheat blocks custom d3d11.dll/dxgi.dll injection."
+      },
+      "recommendedLayer": null,
+      "recommendedApis": [],
+      "dxvkConf": {},
+      "envVars": {},
+      "notes": "Do NOT install translation layers."
+    },
+    {
+      "id": "dead-by-daylight",
+      "title": "Dead by Daylight",
+      "steamAppId": "381210",
+      "epicAppName": "Brill",
+      "executables": ["DeadByDaylight-Win64-Shipping.exe"],
+      "graphicsApis": ["dx11", "dx12"],
+      "status": "anticheat_blocked",
+      "antiCheat": {
+        "type": "Easy Anti-Cheat",
+        "blocksTranslationLayers": true,
+        "offlineBypassPossible": false,
+        "details": "Easy Anti-Cheat prevents running with unsigned proxy DLLs."
+      },
+      "recommendedLayer": null,
+      "recommendedApis": [],
+      "dxvkConf": {},
+      "envVars": {},
+      "notes": "Do NOT install translation layers."
+    }
+  ]
+}

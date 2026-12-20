@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  validate-data:
+    name: Validate Compatibility DB & JSON
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install jsonschema
+        run: pip install jsonschema
+      - name: Validate JSON files against schema
+        run: |
+          python - <<'PY'
+          import json
+          from jsonschema import validate
+
+          with open("data/compatibility_db.schema.json", "r", encoding="utf-8") as f:
+              schema = json.load(f)
+          with open("data/compatibility_db.json", "r", encoding="utf-8") as f:
+              db = json.load(f)
+          validate(instance=db, schema=schema)
+
+          with open("data/anticheat_signatures.json", "r", encoding="utf-8") as f:
+              sigs = json.load(f)
+          assert "signatures" in sigs and isinstance(sigs["signatures"], list)
+          print(f"Validated {len(db['games'])} games and {len(sigs['signatures'])} anti-cheat signatures.")
+          PY
+
+  build-windows:
+    name: Build & Test (Windows MSVC + Qt 6)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Qt 6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.3"
+          arch: "win64_msvc2022_64"
+          modules: "qtsvg"
+          cache: true
+
+      - name: Setup MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Configure, Build & Run CTest
+        shell: cmd
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DVULKANIZATOR_BUILD_TESTS=ON
+          cmake --build build --config Release
+          ctest --test-dir build --output-on-failure

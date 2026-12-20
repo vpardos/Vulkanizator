@@ -1,0 +1,21 @@
+function(vkiz_add_test test_name source_file)
+    add_executable(${test_name} ${source_file})
+    target_link_libraries(${test_name} PRIVATE
+        vulkanizator_core
+        Qt6::Test
+    )
+    target_compile_definitions(${test_name} PRIVATE
+        VULKANIZATOR_DATA_DIR="${CMAKE_SOURCE_DIR}/data"
+    )
+    vkiz_apply_warnings(${test_name})
+    add_test(NAME ${test_name} COMMAND ${test_name})
+endfunction()
+
+vkiz_add_test(test_steam_vdf_parser test_steam_vdf_parser.cpp)
+vkiz_add_test(test_pe_inspector test_pe_inspector.cpp)
+vkiz_add_test(test_anticheat_detector test_anticheat_detector.cpp)
+vkiz_add_test(test_compatibility_db test_compatibility_db.cpp)
+vkiz_add_test(test_layer_installer test_layer_installer.cpp)
+vkiz_add_test(test_vulkan_diagnostics test_vulkan_diagnostics.cpp)
+vkiz_add_test(test_log_inspector test_log_inspector.cpp)
+vkiz_add_test(test_app_update_checker test_app_update_checker.cpp)

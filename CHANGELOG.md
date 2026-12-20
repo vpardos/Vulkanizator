@@ -1,0 +1,22 @@
+# Changelog
+
+All notable changes to **Vulkanizator** will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.1.0] - 2026-12-20
+
+### Added
+- **Translation layer management** for **DXVK** (`doitsujin/dxvk`), **DXVK-gplasync** (`Ph42oN/dxvk-gplasync`), **VKD3D-Proton** (`HansKristian-Work/vkd3d-proton`, automatically paired with DXVK's `dxgi.dll`), and **Zink via Mesa3D** (`pal1000/mesa-dist-win`).
+- **Auto-detection** for **Steam** (`libraryfolders.vdf` & `appmanifest_*.acf`), **Epic Games Launcher** (`.item` manifests), and custom scan folders.
+- **Non-blocking background game scanning** on a dedicated `QThread` with live determinate progress reporting and clean cancellation on exit.
+- **Bounds-checked PE32/PE32+ inspector** detecting executable architecture (`x86`/`x64`) and imported graphics APIs (`d3d8`, `d3d9`, `d3d10`, `d3d11`, `d3d12`, `dxgi`, `opengl32`, `vulkan-1`).
+- **Anti-cheat protection** combining a curated compatibility database (`data/compatibility_db.json`, 32 initial titles) with a local heuristic scanner (`data/anticheat_signatures.json`, 9 anti-cheat families) and an explicit safety override gate.
+- **Safe backup, update, uninstall & Clean Game Directory:** Backs up pre-existing DLLs to `.vulkanizator.bak`, tracks SHA-256 hashes in `%APPDATA%\Vulkanizator\installs.json`, detects untracked/external layer DLLs, shares directory-level install tracking across multiple executables, and safely cleans all layer artifacts while restoring backups.
+- **Multi-vendor Vulkan pre-flight diagnostics:** Dynamically probes `vulkan-1.dll` and checks compatibility across **NVIDIA**, **AMD Radeon**, **Intel Arc**, and **Intel iGPUs** (including DXVK 3.x, VKD3D-Proton 3.x, legacy Vulkan `< 1.3`, and Mesa3D 25+/26+ Zink warnings).
+- **Translation layer log viewer:** Discovers, tail-parses, and cleans `*_dxgi.log`, `*_d3d*.log`, `dxvk*.log`, `vkd3d*.log`, and `zink_log.txt` directly in the Game Details panel with actionable error hints.
+- **Zink launch helpers:** Direct **Launch with Zink** button, optional `launch_vulkanizator_zink.bat` helper script, and space-free copyable Steam launch option string (`cmd /c "set GALLIUM_DRIVER=zink&&set MESA_LOADER_DRIVER_OVERRIDE=zink&&%command%"`).
+- **Release & Cache Manager:** Fetches GitHub/GitLab releases, downloads archives with progress reporting, safely extracts `.tar.gz`, `.tar.zst`, `.zip`, and `.7z` archives with zip-slip protection (`tar.exe` + `7z.exe` fallback).
+- **GitHub database sync & app update checker:** Syncs `data/compatibility_db.json` from `vpardos/Vulkanizator` and checks GitHub Releases for newer Vulkanizator versions (silently on startup and manually via toolbar).
+- **Embedded application icon**, dark theme QSS stylesheet, GPL-3.0 licensing, contributor/AI-agent guidelines, JSON schema CI validation, and automated GitHub Releases packaging workflow.

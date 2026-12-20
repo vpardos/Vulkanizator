@@ -1,0 +1,9 @@
+<RCC>
+    <qresource prefix="/">
+        <file alias="data/compatibility_db.json">../data/compatibility_db.json</file>
+        <file alias="data/anticheat_signatures.json">../data/anticheat_signatures.json</file>
+        <file alias="icons/vulkanizator.svg">icons/vulkanizator.svg</file>
+        <file alias="icons/vulkanizator.png">icons/vulkanizator.png</file>
+        <file alias="styles/dark_theme.qss">styles/dark_theme.qss</file>
+    </qresource>
+</RCC>

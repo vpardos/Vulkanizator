@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "signatures": [
+    {
+      "name": "Easy Anti-Cheat",
+      "severity": "critical",
+      "patterns": [
+        "EasyAntiCheat",
+        "EasyAntiCheat_EOS",
+        "EasyAntiCheat_EOS.exe",
+        "EasyAntiCheat_Setup.exe",
+        "start_protected_game.exe",
+        "EasyAntiCheat_x64.dll",
+        "EasyAntiCheat_x86.dll"
+      ],
+      "description": "Easy Anti-Cheat is a kernel-level anti-cheat that blocks custom graphics DLLs (DXVK/VKD3D/Zink) and can trigger account bans."
+    },
+    {
+      "name": "BattlEye",
+      "severity": "critical",
+      "patterns": [
+        "BattlEye",
+        "BEService.exe",
+        "BEService_x64.exe",
+        "BEClient_x64.dll",
+        "BEClient.dll",
+        "BELauncher.ini"
+      ],
+      "description": "BattlEye is a kernel-level anti-cheat that rejects unsigned proxy DLLs and may kick or ban players."
+    },
+    {
+      "name": "Riot Vanguard",
+      "severity": "critical",
+      "patterns": [
+        "vgk.sys",
+        "vgc.exe",
+        "Vanguard"
+      ],
+      "description": "Riot Vanguard is a strict kernel anti-cheat driver; custom DLL injection is blocked and risks account suspension."
+    },
+    {
+      "name": "RICOCHET",
+      "severity": "critical",
+      "patterns": [
+        "randgrid.sys",
+        "RICOCHET"
+      ],
+      "description": "Call of Duty RICOCHET kernel driver detects tampered or proxy DLLs in game folders."
+    },
+    {
+      "name": "nProtect GameGuard",
+      "severity": "high",
+      "patterns": [
+        "GameGuard",
+        "GameMon.des",
+        "GameMon64.des",
+        "npggNT.des"
+      ],
+      "description": "nProtect GameGuard monitors loaded graphics DLLs and frequently blocks translation layers."
+    },
+    {
+      "name": "XIGNCODE3",
+      "severity": "high",
+      "patterns": [
+        "XignCode",
+        "x3.xem",
+        "xcorona.xem",
+        "xhunter1.sys"
+      ],
+      "description": "XIGNCODE3 anti-cheat detects proxy DLLs and may terminate the game or flag the account."
+    },
+    {
+      "name": "Denuvo Anti-Cheat",
+      "severity": "critical",
+      "patterns": [
+        "denuvo-anti-cheat.sys",
+        "denuvo-anti-cheat-update-service.exe",
+        "DenuvoAntiCheat"
+      ],
+      "description": "Denuvo Anti-Cheat operates at kernel level and blocks modified system proxy DLLs."
+    },
+    {
+      "name": "Wellbia Zakynthos",
+      "severity": "critical",
+      "patterns": [
+        "zksvc.exe",
+        "Zakynthos",
+        "navagio.sys"
+      ],
+      "description": "Wellbia Zakynthos kernel anti-cheat rejects unsigned DLL overrides."
+    },
+    {
+      "name": "Anti-Cheat Expert (ACE) / mhyprot",
+      "severity": "critical",
+      "patterns": [
+        "AntiCheatExpert",
+        "ACE-Base.sys",
+        "mhyprot2.sys",
+        "mhyprot3.sys",
+        "HoYoKProtect.sys"
+      ],
+      "description": "Kernel anti-cheat (ACE / HoYoKProtect) blocks custom DLL injection and may trigger account penalties."
+    }
+  ]
+}
