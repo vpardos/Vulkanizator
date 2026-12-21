@@ -83,7 +83,7 @@ cmake --build --preset mingw-ucrt64-release
 ctest --preset mingw-ucrt64-release
 ```
 
-Or to build a standalone single `.exe` with MSYS2 static Qt 6 (requires `pacman -S mingw-w64-ucrt-x86_64-qt6-static`):
+Or to build a standalone single `.exe` with MSYS2 static Qt 6 (requires `mingw-w64-ucrt-x86_64-qt6-static` and its static system dependencies; see [`.github/workflows/release.yml`](.github/workflows/release.yml) for the full `pacman` package list):
 
 ```powershell
 cmake --preset mingw-ucrt64-static-release

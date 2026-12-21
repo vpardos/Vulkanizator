@@ -20,6 +20,21 @@ set(CMAKE_AUTOUIC ON)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+if(VULKANIZATOR_STATIC_BUILD AND MINGW)
+    # MSYS2 qt6-static requires preferring .a archives over .dll.a import libs
+    # and providing transitive static link flags per MSYS2 qt6-static patches 004/009.
+    set(CMAKE_FIND_LIBRARY_SUFFIXES ".a" ".lib")
+    set(OPENSSL_USE_STATIC_LIBS ON)
+    set(ZLIB_USE_STATIC_LIBS ON)
+    set(PKG_CONFIG_ARGN "--static")
+    set(OPENSSL_DEPENDENCIES "-lws2_32;-lgdi32;-lcrypt32;-lbcrypt")
+    set(LIBPNG_DEPENDENCIES "-lz")
+    set(GLIB2_DEPENDENCIES "-lintl;-liconv;-lws2_32;-lole32;-lwinmm;-lshlwapi;-luuid;-latomic;-lm;-lpcre2-8")
+    set(FREETYPE_DEPENDENCIES "-lbz2;-lpng16;-lz;-lharfbuzz;-lfreetype;-lbrotlidec;-lbrotlicommon;-lusp10;-lgdi32;-lrpcrt4;-luser32;-ldwrite;-lglib-2.0;-lintl;-liconv;-lws2_32;-lole32;-lwinmm;-lshlwapi;-luuid;-latomic;-lm;-lpcre2-8;-lgraphite2")
+    set(HARFBUZZ_DEPENDENCIES "-lglib-2.0;-lintl;-liconv;-lws2_32;-lusp10;-lgdi32;-lole32;-lwinmm;-lshlwapi;-luuid;-latomic;-lm;-lpcre2-8;-lfreetype;-lbz2;-lpng16;-lz;-lbrotlidec;-lbrotlicommon;-lgraphite2;-lrpcrt4;-luser32;-ldwrite")
+    set(DBUS1_DEPENDENCIES "-lws2_32;-liphlpapi;-ldbghelp")
+endif()
+
 find_package(Qt6 REQUIRED COMPONENTS Core Widgets Network)
 
 if(VULKANIZATOR_BUILD_TESTS)
@@ -116,11 +131,12 @@ target_link_libraries(vulkanizator PRIVATE
 if(VULKANIZATOR_STATIC_BUILD)
     if(MINGW)
         target_link_options(vulkanizator PRIVATE
+            -static
             -static-libgcc
             -static-libstdc++
-            -Wl,-Bstatic,--whole-archive -lwinpthread -Wl,--no-whole-archive,-Bdynamic
         )
     endif()
+    qt_import_plugins(vulkanizator EXCLUDE_BY_TYPE imageformats)
     if(TARGET Qt6::QWindowsIntegrationPlugin)
         qt_import_plugins(vulkanizator INCLUDE Qt6::QWindowsIntegrationPlugin)
     endif()
