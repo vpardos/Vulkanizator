@@ -5,6 +5,17 @@ All notable changes to **Vulkanizator** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-21
+
+### Changed
+- Release builds now ship as a **single standalone portable Windows x64 `.exe`** (`Vulkanizator-v0.1.1-win64.exe`) statically linked against Qt 6 (MSYS2 UCRT64 `qt6-static`) and MinGW runtimes — no installation or external DLLs required.
+- Removed unused `Qt6::Svg` dependency to slim builds and fix Qt 6.8.3 CI installation.
+
+### Added
+- Windows PE version metadata (`VS_VERSION_INFO`) embedded in `vulkanizator.exe`.
+- GitHub build provenance attestations (`actions/attest-build-provenance`) and automated non-system DLL import verification in the release workflow.
+- `mingw-ucrt64-static-release` CMake preset and unit tests covering standalone `.exe` release assets and Windows HTTPS/TLS (`QSslSocket::supportsSsl()`).
+
 ## [0.1.0] - 2026-12-20
 
 ### Added
@@ -19,4 +30,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Zink launch helpers:** Direct **Launch with Zink** button, optional `launch_vulkanizator_zink.bat` helper script, and space-free copyable Steam launch option string (`cmd /c "set GALLIUM_DRIVER=zink&&set MESA_LOADER_DRIVER_OVERRIDE=zink&&%command%"`).
 - **Release & Cache Manager:** Fetches GitHub/GitLab releases, downloads archives with progress reporting, safely extracts `.tar.gz`, `.tar.zst`, `.zip`, and `.7z` archives with zip-slip protection (`tar.exe` + `7z.exe` fallback).
 - **GitHub database sync & app update checker:** Syncs `data/compatibility_db.json` from `vpardos/Vulkanizator` and checks GitHub Releases for newer Vulkanizator versions (silently on startup and manually via toolbar).
-- **Embedded application icon**, Windows PE version metadata (`VS_VERSION_INFO`), dark theme QSS stylesheet, GPL-3.0 licensing, contributor/AI-agent guidelines, JSON schema CI validation, and automated standalone single-binary Windows x64 GitHub Releases packaging (static Qt 6 via MSYS2 UCRT64) with build provenance attestations.
+- **Embedded application icon**, dark theme QSS stylesheet, GPL-3.0 licensing, contributor/AI-agent guidelines, JSON schema CI validation, and automated GitHub Releases packaging workflow.

@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 project(Vulkanizator
-    VERSION 0.1.0
+    VERSION 0.1.1
     DESCRIPTION "Lightweight Qt 6 Windows manager for DXVK, DXVK-gplasync, VKD3D-Proton, and Zink"
     LANGUAGES CXX
 )
