@@ -1,5 +1,6 @@
 #include "core/AppUpdateChecker.h"
 
+#include <QSslSocket>
 #include <QtTest/QtTest>
 
 class TestAppUpdateChecker : public QObject {
@@ -63,6 +64,42 @@ private slots:
                                                                info));
         QVERIFY(!info.updateAvailable);
     }
+
+    void parsesStandaloneExeAsset() {
+        const QByteArray payload = QByteArrayLiteral(R"({
+            "tag_name": "v0.2.0",
+            "name": "Vulkanizator v0.2.0",
+            "body": "Standalone binary release.",
+            "html_url": "https://github.com/vpardos/Vulkanizator/releases/tag/v0.2.0",
+            "published_at": "2026-12-25T12:00:00Z",
+            "assets": [
+                {
+                    "name": "SHA256SUMS.txt",
+                    "browser_download_url": "https://example.com/SHA256SUMS.txt"
+                },
+                {
+                    "name": "Vulkanizator-v0.2.0-win64.exe",
+                    "browser_download_url": "https://example.com/Vulkanizator-v0.2.0-win64.exe"
+                }
+            ]
+        })");
+
+        vkiz::AppUpdateInfo info;
+        QString err;
+        QVERIFY2(vkiz::AppUpdateChecker::parseLatestReleaseJson(payload, QStringLiteral("0.1.0"),
+                                                                info, &err),
+                 qPrintable(err));
+        QVERIFY(info.updateAvailable);
+        QCOMPARE(info.assetDownloadUrl.toString(),
+                 QStringLiteral("https://example.com/Vulkanizator-v0.2.0-win64.exe"));
+    }
+
+#ifdef Q_OS_WIN
+    void supportsHttpsTlsOnWindows() {
+        QVERIFY2(QSslSocket::supportsSsl(),
+                 "TLS/SSL backend must be available for HTTPS requests");
+    }
+#endif
 
     void rejectsInvalidJson() {
         vkiz::AppUpdateInfo info;

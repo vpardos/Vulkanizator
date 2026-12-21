@@ -8,6 +8,7 @@ project(Vulkanizator
 
 option(VULKANIZATOR_BUILD_TESTS "Build unit tests (requires Qt6::Test)" ON)
 option(VULKANIZATOR_BUILD_DOCS "Enable Doxygen documentation target when available" ON)
+option(VULKANIZATOR_STATIC_BUILD "Link Qt and MinGW runtime libraries statically for a standalone executable" OFF)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -88,7 +89,7 @@ target_compile_definitions(vulkanizator_core PUBLIC
 vkiz_apply_warnings(vulkanizator_core)
 
 # Desktop GUI executable
-add_executable(vulkanizator
+qt_add_executable(vulkanizator
     src/main.cpp
     src/ui/MainWindow.h
     src/ui/MainWindow.cpp
@@ -111,6 +112,22 @@ target_link_libraries(vulkanizator PRIVATE
     vulkanizator_core
     Qt6::Widgets
 )
+
+if(VULKANIZATOR_STATIC_BUILD)
+    if(MINGW)
+        target_link_options(vulkanizator PRIVATE
+            -static-libgcc
+            -static-libstdc++
+            -Wl,-Bstatic,--whole-archive -lwinpthread -Wl,--no-whole-archive,-Bdynamic
+        )
+    endif()
+    if(TARGET Qt6::QWindowsIntegrationPlugin)
+        qt_import_plugins(vulkanizator INCLUDE Qt6::QWindowsIntegrationPlugin)
+    endif()
+    if(TARGET Qt6::QSchannelBackendPlugin)
+        qt_import_plugins(vulkanizator INCLUDE Qt6::QSchannelBackendPlugin)
+    endif()
+endif()
 
 vkiz_apply_warnings(vulkanizator)
 

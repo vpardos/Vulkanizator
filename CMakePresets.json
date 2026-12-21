@@ -27,6 +27,18 @@
       }
     },
     {
+      "name": "mingw-ucrt64-static-release",
+      "displayName": "MinGW UCRT64 Static Release (Ninja)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/mingw-ucrt64-static-release",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_PREFIX_PATH": "C:/msys64/ucrt64/qt6-static",
+        "VULKANIZATOR_STATIC_BUILD": "ON",
+        "VULKANIZATOR_BUILD_TESTS": "ON"
+      }
+    },
+    {
       "name": "msvc-debug",
       "displayName": "MSVC Debug (Ninja)",
       "generator": "Ninja",
@@ -57,6 +69,10 @@
       "configurePreset": "mingw-ucrt64-release"
     },
     {
+      "name": "mingw-ucrt64-static-release",
+      "configurePreset": "mingw-ucrt64-static-release"
+    },
+    {
       "name": "msvc-debug",
       "configurePreset": "msvc-debug"
     },
@@ -76,6 +92,13 @@
     {
       "name": "mingw-ucrt64-release",
       "configurePreset": "mingw-ucrt64-release",
+      "output": {
+        "outputOnFailure": true
+      }
+    },
+    {
+      "name": "mingw-ucrt64-static-release",
+      "configurePreset": "mingw-ucrt64-static-release",
       "output": {
         "outputOnFailure": true
       }

@@ -12,6 +12,7 @@
 
 int main(int argc, char* argv[]) {
     QApplication app(argc, argv);
+    Q_INIT_RESOURCE(resources);
     app.setApplicationName(QStringLiteral("Vulkanizator"));
     app.setOrganizationName(QStringLiteral("Vulkanizator"));
     app.setApplicationVersion(QStringLiteral(VULKANIZATOR_VERSION));

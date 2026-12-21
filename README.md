@@ -21,7 +21,7 @@
 
 ## Download
 
-Grab the latest portable Windows x64 build from **[GitHub Releases](https://github.com/vpardos/Vulkanizator/releases/latest)**, extract the `.zip`, and run `vulkanizator.exe`.
+Grab the single standalone Windows x64 executable (`Vulkanizator-vX.Y.Z-win64.exe`) from **[GitHub Releases](https://github.com/vpardos/Vulkanizator/releases/latest)** and run it directly — no installation or extra DLLs required. Each release also includes `SHA256SUMS.txt` and a GitHub build provenance attestation.
 
 ## Supported Translation Layers
 
@@ -81,6 +81,14 @@ Note that DXVK, DXVK-gplasync, VKD3D-Proton, and Mesa3D Zink are primarily devel
 cmake --preset mingw-ucrt64-release
 cmake --build --preset mingw-ucrt64-release
 ctest --preset mingw-ucrt64-release
+```
+
+Or to build a standalone single `.exe` with MSYS2 static Qt 6 (requires `pacman -S mingw-w64-ucrt-x86_64-qt6-static`):
+
+```powershell
+cmake --preset mingw-ucrt64-static-release
+cmake --build --preset mingw-ucrt64-static-release
+ctest --preset mingw-ucrt64-static-release
 ```
 
 Or with MSVC (from a Developer PowerShell for VS 2022):

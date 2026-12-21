@@ -1,9 +1,12 @@
 function(vkiz_add_test test_name source_file)
-    add_executable(${test_name} ${source_file})
+    qt_add_executable(${test_name} ${source_file})
     target_link_libraries(${test_name} PRIVATE
         vulkanizator_core
         Qt6::Test
     )
+    if(VULKANIZATOR_STATIC_BUILD AND TARGET Qt6::QSchannelBackendPlugin)
+        qt_import_plugins(${test_name} INCLUDE Qt6::QSchannelBackendPlugin)
+    endif()
     target_compile_definitions(${test_name} PRIVATE
         VULKANIZATOR_DATA_DIR="${CMAKE_SOURCE_DIR}/data"
     )
