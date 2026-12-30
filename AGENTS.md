@@ -14,7 +14,7 @@ This file defines mandatory rules and repository invariants for AI agents workin
 1. **VKD3D-Proton requires DXVK's `dxgi.dll`:**
    On Windows, installing VKD3D-Proton (`d3d12.dll`, `d3d12core.dll`) MUST pair with `dxgi.dll` from DXVK or DXVK-gplasync matching the target game's CPU architecture. Uninstalling VKD3D-Proton must remove all three tracked files and restore any backed-up originals.
 2. **Archive architecture folder names differ:**
-   - DXVK & DXVK-gplasync: `x32/` and `x64/`
+   - DXVK, DXVK-gplasync & DXVK-Sarek: `x32/` and `x64/`
    - VKD3D-Proton & Mesa3D (`mesa-dist-win`): `x86/` and `x64/`
    Always resolve 32-bit directories via the helper supporting both `x32` and `x86`.
 3. **Zink requires environment variables:**

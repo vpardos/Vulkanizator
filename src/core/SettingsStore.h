@@ -20,6 +20,19 @@ struct AppSettings {
     QString cacheDir;
     QString dbSyncUrl;
     QString theme = QStringLiteral("dark"); ///< "dark" or "system"
+
+    /** @brief Per-launcher auto-detection toggles. */
+    bool scanSteam = true;
+    bool scanEpic = true;
+    bool scanGog = true;
+    bool scanUbisoft = true;
+    bool scanEaApp = true;
+
+    /** @brief Remembered user-selected executable absolute path keyed by game ID. */
+    QMap<QString, QString> selectedExecutables;
+
+    /** @brief Per-game custom environment variables keyed by game ID. */
+    QMap<QString, QMap<QString, QString>> gameEnvVars;
 };
 
 /**
@@ -64,6 +77,18 @@ public:
 
     /** @brief Remove all installed layer records whose executable resides in dirPath. */
     bool removeInstallsInDirectory(const QString& dirPath) const;
+
+    /** @brief Return the remembered executable path for gameId, or empty string. */
+    QString selectedExecutableForGame(const QString& gameId) const;
+
+    /** @brief Persist the user's preferred executable path for gameId. */
+    bool setSelectedExecutableForGame(const QString& gameId, const QString& executablePath) const;
+
+    /** @brief Return the persisted custom environment variables for gameId. */
+    QMap<QString, QString> envVarsForGame(const QString& gameId) const;
+
+    /** @brief Persist custom environment variables for gameId (empty map clears entry). */
+    bool setEnvVarsForGame(const QString& gameId, const QMap<QString, QString>& envVars) const;
 
     /** @brief Normalize a Windows file path for consistent map keys. */
     static QString normalizePathKey(const QString& path);

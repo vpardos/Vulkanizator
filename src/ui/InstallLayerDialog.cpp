@@ -53,10 +53,25 @@ InstallLayerDialog::InstallLayerDialog(const GameEntry& game, ReleaseManager& re
                                                          : err);
                     return;
                 }
+                const ReleaseInfo* target = &releases.first();
+                if (m_vulkanReport.loaderFound && m_vulkanReport.primaryGpu() != nullptr) {
+                    const QString pairedVer =
+                        (layer == LayerType::Vkd3dProton) ? m_pairedDxvkVersionCombo->currentText()
+                                                          : QString();
+                    for (const ReleaseInfo& rel : releases) {
+                        if (rel.isPrerelease) continue;
+                        if (VulkanDiagnostics::evaluateLayerCompatibility(
+                                m_vulkanReport, layer, rel.version, pairedVer)
+                                .compatible) {
+                            target = &rel;
+                            break;
+                        }
+                    }
+                }
                 m_statusLabel->setText(
                     QStringLiteral("Downloading %1 %2...")
-                        .arg(layerTypeToString(layer), releases.first().version));
-                m_releaseManager.downloadAndExtract(releases.first());
+                        .arg(layerTypeToString(layer), target->version));
+                m_releaseManager.downloadAndExtract(*target);
             });
 
     connect(&m_releaseManager, &ReleaseManager::downloadProgress, this,
@@ -99,6 +114,8 @@ void InstallLayerDialog::buildUi() {
     m_layerCombo->addItem(layerTypeToString(LayerType::Dxvk), static_cast<int>(LayerType::Dxvk));
     m_layerCombo->addItem(layerTypeToString(LayerType::DxvkGplAsync),
                           static_cast<int>(LayerType::DxvkGplAsync));
+    m_layerCombo->addItem(layerTypeToString(LayerType::DxvkSarek),
+                          static_cast<int>(LayerType::DxvkSarek));
     m_layerCombo->addItem(layerTypeToString(LayerType::Vkd3dProton),
                           static_cast<int>(LayerType::Vkd3dProton));
     m_layerCombo->addItem(layerTypeToString(LayerType::Zink), static_cast<int>(LayerType::Zink));
@@ -167,6 +184,8 @@ void InstallLayerDialog::buildUi() {
                                     static_cast<int>(LayerType::Dxvk));
     m_pairedDxvkLayerCombo->addItem(layerTypeToString(LayerType::DxvkGplAsync),
                                     static_cast<int>(LayerType::DxvkGplAsync));
+    m_pairedDxvkLayerCombo->addItem(layerTypeToString(LayerType::DxvkSarek),
+                                    static_cast<int>(LayerType::DxvkSarek));
     connect(m_pairedDxvkLayerCombo, &QComboBox::currentIndexChanged, this, [this]() {
         refreshVersionCombos();
         updateConfirmEnabled();
@@ -187,8 +206,8 @@ void InstallLayerDialog::buildUi() {
     m_chkPreserveConf =
         new QCheckBox(QStringLiteral("Preserve existing dxvk.conf if already present"), m_confGroup);
     m_chkPreserveConf->setChecked(true);
-    m_chkEnableAsync =
-        new QCheckBox(QStringLiteral("dxvk.enableAsync = true (DXVK-gplasync)"), m_confGroup);
+    m_chkEnableAsync = new QCheckBox(
+        QStringLiteral("dxvk.enableAsync = true (DXVK-gplasync / DXVK-Sarek)"), m_confGroup);
     m_chkEnableGpl =
         new QCheckBox(QStringLiteral("dxvk.enableGraphicsPipelineLibrary = Auto"), m_confGroup);
     m_customConfEdit = new QPlainTextEdit(m_confGroup);
@@ -263,6 +282,10 @@ void InstallLayerDialog::preselectDefaults() {
                    !exe->detectedApis.contains(GraphicsApi::DirectX9) &&
                    !exe->detectedApis.contains(GraphicsApi::DirectX11)) {
             preferred = LayerType::Zink;
+        } else if (const VulkanGpuInfo* gpu = m_vulkanReport.primaryGpu();
+                   gpu && (gpu->apiMajor < 1 || (gpu->apiMajor == 1 && gpu->apiMinor < 3))) {
+            // Recommend DXVK-Sarek automatically on Vulkan 1.1/1.2 GPUs
+            preferred = LayerType::DxvkSarek;
         }
     }
 
@@ -328,7 +351,8 @@ void InstallLayerDialog::refreshVersionCombos() {
 
 void InstallLayerDialog::updateDynamicSections() {
     const auto layer = static_cast<LayerType>(m_layerCombo->currentData().toInt());
-    const bool isDxvk = (layer == LayerType::Dxvk || layer == LayerType::DxvkGplAsync);
+    const bool isDxvk = (layer == LayerType::Dxvk || layer == LayerType::DxvkGplAsync ||
+                         layer == LayerType::DxvkSarek);
     const bool isVkd3d = (layer == LayerType::Vkd3dProton);
     const bool isZink = (layer == LayerType::Zink);
 
@@ -336,7 +360,8 @@ void InstallLayerDialog::updateDynamicSections() {
     m_vkd3dGroup->setVisible(isVkd3d);
     m_confGroup->setVisible(isDxvk || isVkd3d);
     m_zinkGroup->setVisible(isZink);
-    m_chkEnableAsync->setEnabled(layer == LayerType::DxvkGplAsync);
+    m_chkEnableAsync->setEnabled(layer == LayerType::DxvkGplAsync ||
+                                 layer == LayerType::DxvkSarek);
     if (layer == LayerType::DxvkGplAsync && !m_chkWriteConf->isChecked()) {
         m_chkEnableAsync->setChecked(true);
     }

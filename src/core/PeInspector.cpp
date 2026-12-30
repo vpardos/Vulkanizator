@@ -18,6 +18,7 @@ constexpr uint16_t kMachineAmd64 = 0x8664;
 constexpr uint16_t kOptionalMagicPe32 = 0x010B;
 constexpr uint16_t kOptionalMagicPe32Plus = 0x020B;
 constexpr uint32_t kImportDirectoryIndex = 1;
+constexpr uint32_t kDelayImportDirectoryIndex = 13;
 constexpr uint32_t kMaxSections = 96;
 constexpr uint32_t kMaxImportDescriptors = 512;
 constexpr uint32_t kMaxDllNameLength = 256;
@@ -36,6 +37,11 @@ uint16_t readU16Le(const unsigned char* p) {
 uint32_t readU32Le(const unsigned char* p) {
     return static_cast<uint32_t>(p[0]) | (static_cast<uint32_t>(p[1]) << 8) |
            (static_cast<uint32_t>(p[2]) << 16) | (static_cast<uint32_t>(p[3]) << 24);
+}
+
+uint64_t readU64Le(const unsigned char* p) {
+    return static_cast<uint64_t>(readU32Le(p)) |
+           (static_cast<uint64_t>(readU32Le(p + 4)) << 32);
 }
 
 bool readAt(QFile& file, qint64 offset, qint64 fileSize, unsigned char* dst, qint64 count) {
@@ -200,29 +206,43 @@ ExecutableInfo PeInspector::inspectExecutable(const QString& filePath, QString* 
     const uint16_t optMagic = readU16Le(optHeader.data());
     uint32_t dataDirOffset = 0;
     uint32_t numDataDirs = 0;
+    uint64_t imageBase = 0;
 
     if (optMagic == kOptionalMagicPe32 && optHeaderSize >= 96) {
+        imageBase = readU32Le(optHeader.data() + 28);
         numDataDirs = readU32Le(optHeader.data() + 92);
         dataDirOffset = 96;
     } else if (optMagic == kOptionalMagicPe32Plus && optHeaderSize >= 112) {
+        imageBase = readU64Le(optHeader.data() + 24);
         numDataDirs = readU32Le(optHeader.data() + 108);
         dataDirOffset = 112;
     } else {
         return info;
     }
 
-    if (numDataDirs <= kImportDirectoryIndex) {
-        return info;
-    }
+    auto readDataDir = [&](uint32_t index, uint32_t& outRva, uint32_t& outSize) -> bool {
+        if (numDataDirs <= index) {
+            return false;
+        }
+        const uint32_t entryOff = dataDirOffset + (index * 8);
+        if (entryOff + 8 > optHeaderSize) {
+            return false;
+        }
+        outRva = readU32Le(optHeader.data() + entryOff);
+        outSize = readU32Le(optHeader.data() + entryOff + 4);
+        return outRva != 0 && outSize != 0;
+    };
 
-    const uint32_t importEntryOff = dataDirOffset + (kImportDirectoryIndex * 8);
-    if (importEntryOff + 8 > optHeaderSize) {
-        return info;
-    }
+    uint32_t importRva = 0;
+    uint32_t importSize = 0;
+    const bool hasImports = readDataDir(kImportDirectoryIndex, importRva, importSize);
 
-    const uint32_t importRva = readU32Le(optHeader.data() + importEntryOff);
-    const uint32_t importSize = readU32Le(optHeader.data() + importEntryOff + 4);
-    if (importRva == 0 || importSize == 0) {
+    uint32_t delayImportRva = 0;
+    uint32_t delayImportSize = 0;
+    const bool hasDelayImports =
+        readDataDir(kDelayImportDirectoryIndex, delayImportRva, delayImportSize);
+
+    if (!hasImports && !hasDelayImports) {
         return info;
     }
 
@@ -244,41 +264,77 @@ ExecutableInfo PeInspector::inspectExecutable(const QString& filePath, QString* 
         sections.push_back(sh);
     }
 
-    // 5. Walk Import Descriptors (20 bytes each)
-    qint64 importFileOffset = 0;
-    if (!rvaToFileOffset(importRva, sections, importFileOffset)) {
-        return info;
-    }
-
     QStringList detectedDlls;
-    for (uint32_t i = 0; i < kMaxImportDescriptors; ++i) {
-        unsigned char desc[20]{};
-        if (!readAt(file, importFileOffset + static_cast<qint64>(i) * 20, fileSize, desc,
-                    sizeof(desc))) {
-            break;
-        }
-        const uint32_t origFirstThunk = readU32Le(desc);
-        const uint32_t nameRva = readU32Le(desc + 12);
-        const uint32_t firstThunk = readU32Le(desc + 16);
-
-        if (origFirstThunk == 0 && nameRva == 0 && firstThunk == 0) {
-            break; // Null terminator descriptor
-        }
+    auto recordDllByRva = [&](uint32_t nameRva) {
         if (nameRva == 0) {
-            continue;
+            return;
         }
-
         qint64 nameOffset = 0;
         if (!rvaToFileOffset(nameRva, sections, nameOffset)) {
-            continue;
+            return;
         }
-
         QString dllName;
         if (readNullTerminatedAscii(file, nameOffset, fileSize, dllName)) {
             const QString lower = dllName.toLower();
             if (isGraphicsDll(lower) && !detectedDlls.contains(lower)) {
                 detectedDlls.append(lower);
             }
+        }
+    };
+
+    // 5. Walk Standard Import Descriptors (20 bytes each)
+    qint64 importFileOffset = 0;
+    if (hasImports && rvaToFileOffset(importRva, sections, importFileOffset)) {
+        for (uint32_t i = 0; i < kMaxImportDescriptors; ++i) {
+            unsigned char desc[20]{};
+            if (!readAt(file, importFileOffset + static_cast<qint64>(i) * 20, fileSize, desc,
+                        sizeof(desc))) {
+                break;
+            }
+            const uint32_t origFirstThunk = readU32Le(desc);
+            const uint32_t nameRva = readU32Le(desc + 12);
+            const uint32_t firstThunk = readU32Le(desc + 16);
+
+            if (origFirstThunk == 0 && nameRva == 0 && firstThunk == 0) {
+                break; // Null terminator descriptor
+            }
+            recordDllByRva(nameRva);
+        }
+    }
+
+    // 6. Walk Delay-Load Import Descriptors (32 bytes each, Data Directory index 13)
+    qint64 delayFileOffset = 0;
+    if (hasDelayImports && rvaToFileOffset(delayImportRva, sections, delayFileOffset)) {
+        for (uint32_t i = 0; i < kMaxImportDescriptors; ++i) {
+            unsigned char desc[32]{};
+            if (!readAt(file, delayFileOffset + static_cast<qint64>(i) * 32, fileSize, desc,
+                        sizeof(desc))) {
+                break;
+            }
+            const uint32_t grAttrs = readU32Le(desc);
+            const uint32_t rawName = readU32Le(desc + 4);
+            const uint32_t pIAT = readU32Le(desc + 12);
+            const uint32_t pINT = readU32Le(desc + 16);
+
+            if (grAttrs == 0 && rawName == 0 && pIAT == 0 && pINT == 0) {
+                break; // Null terminator descriptor
+            }
+            if (rawName == 0) {
+                continue;
+            }
+
+            uint32_t nameRva = 0;
+            if ((grAttrs & 1u) != 0) {
+                // Modern RVA-based delay-load descriptor (dlattrRva == 1)
+                nameRva = rawName;
+            } else {
+                // Legacy VA-based descriptor (PE32 only)
+                const uint64_t va = static_cast<uint64_t>(rawName);
+                if (va >= imageBase && (va - imageBase) <= 0xFFFFFFFFull) {
+                    nameRva = static_cast<uint32_t>(va - imageBase);
+                }
+            }
+            recordDllByRva(nameRva);
         }
     }
 

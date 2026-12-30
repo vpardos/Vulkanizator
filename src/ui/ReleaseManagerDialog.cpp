@@ -73,6 +73,7 @@ void ReleaseManagerDialog::buildUi() {
     const QVector<LayerType> layers = {
         LayerType::Dxvk,
         LayerType::DxvkGplAsync,
+        LayerType::DxvkSarek,
         LayerType::Vkd3dProton,
         LayerType::Zink,
     };

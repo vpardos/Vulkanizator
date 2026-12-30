@@ -91,6 +91,8 @@ QString layerTypeToString(LayerType layer) {
         return QStringLiteral("DXVK");
     case LayerType::DxvkGplAsync:
         return QStringLiteral("DXVK-gplasync");
+    case LayerType::DxvkSarek:
+        return QStringLiteral("DXVK-Sarek");
     case LayerType::Vkd3dProton:
         return QStringLiteral("VKD3D-Proton");
     case LayerType::Zink:
@@ -105,6 +107,8 @@ QString layerTypeToId(LayerType layer) {
         return QStringLiteral("dxvk");
     case LayerType::DxvkGplAsync:
         return QStringLiteral("dxvk-gplasync");
+    case LayerType::DxvkSarek:
+        return QStringLiteral("dxvk-sarek");
     case LayerType::Vkd3dProton:
         return QStringLiteral("vkd3d-proton");
     case LayerType::Zink:
@@ -116,6 +120,7 @@ QString layerTypeToId(LayerType layer) {
 LayerType layerTypeFromId(const QString& id) {
     const QString lower = id.trimmed().toLower();
     if (lower == QStringLiteral("dxvk-gplasync")) return LayerType::DxvkGplAsync;
+    if (lower == QStringLiteral("dxvk-sarek")) return LayerType::DxvkSarek;
     if (lower == QStringLiteral("vkd3d-proton")) return LayerType::Vkd3dProton;
     if (lower == QStringLiteral("zink")) return LayerType::Zink;
     return LayerType::Dxvk;
@@ -173,6 +178,12 @@ QString gameSourceToString(GameSource source) {
         return QStringLiteral("Steam");
     case GameSource::Epic:
         return QStringLiteral("Epic Games");
+    case GameSource::Gog:
+        return QStringLiteral("GOG Galaxy");
+    case GameSource::Ubisoft:
+        return QStringLiteral("Ubisoft Connect");
+    case GameSource::EaApp:
+        return QStringLiteral("EA App");
     case GameSource::CustomFolder:
         return QStringLiteral("Custom Folder");
     case GameSource::Manual:

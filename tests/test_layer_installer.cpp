@@ -265,6 +265,87 @@ private slots:
         QCOMPARE(readBytes(gameData), QByteArrayLiteral("GAME_DATA"));
         QVERIFY(!store.findInstallInDirectory(gameDir, found));
     }
+
+    void dxvkSarekIntegrityRepairShaderCacheAndLaunchOptions() {
+        QTemporaryDir root;
+        QVERIFY(root.isValid());
+
+        vkiz::SettingsStore store(root.filePath(QStringLiteral("cfg")));
+        vkiz::LayerInstaller installer(store);
+
+        const QString gameDir = root.filePath(QStringLiteral("legacygame"));
+        const QString gameExe = gameDir + QStringLiteral("/OldGame.exe");
+        const QString origD3d11 = gameDir + QStringLiteral("/d3d11.dll");
+        writeBytes(gameExe, "exe");
+        writeBytes(origD3d11, "ORIG_D3D11");
+
+        const QString sarekCache = root.filePath(QStringLiteral("cache/dxvk-sarek/v1.15.0"));
+        writeBytes(sarekCache + QStringLiteral("/dxvk-sarek-1.15.0/x64/d3d11.dll"), "SAREK_D3D11");
+        writeBytes(sarekCache + QStringLiteral("/dxvk-sarek-1.15.0/x64/d3d10core.dll"),
+                   "SAREK_D3D10");
+        writeBytes(sarekCache + QStringLiteral("/dxvk-sarek-1.15.0/x64/dxgi.dll"), "SAREK_DXGI");
+
+        vkiz::GameEntry game = makeGame(gameExe, vkiz::Architecture::X64);
+        vkiz::InstallOptions opts;
+        opts.layer = vkiz::LayerType::DxvkSarek;
+        opts.version = QStringLiteral("v1.15.0");
+        opts.layerCacheDir = sarekCache;
+        opts.installD3d9 = false;
+        opts.installD3d10And11 = true;
+        opts.installDxgi = true;
+
+        QVERIFY(installer.install(game, opts).success);
+        QCOMPARE(game.integrity.status, vkiz::LayerIntegrityStatus::Intact);
+        QVERIFY(!game.integrity.needsRepair());
+
+        // Simulate Steam Verify overwriting d3d11.dll and deleting dxgi.dll
+        writeBytes(origD3d11, "STEAM_OVERWRITTEN");
+        QVERIFY(QFile::remove(gameDir + QStringLiteral("/dxgi.dll")));
+
+        const vkiz::LayerIntegrityReport broken =
+            vkiz::LayerInstaller::verifyInstallation(game.installedLayer);
+        QVERIFY(broken.needsRepair());
+        QCOMPARE(broken.status, vkiz::LayerIntegrityStatus::Missing);
+        QCOMPARE(broken.modifiedFiles.size(), 1);
+        QCOMPARE(broken.missingFiles.size(), 1);
+
+        // Repair restores both tracked DLLs while keeping original .vulkanizator.bak untouched
+        QVERIFY(installer.repair(game, sarekCache).success);
+        QCOMPARE(game.integrity.status, vkiz::LayerIntegrityStatus::Intact);
+        QCOMPARE(readBytes(origD3d11), QByteArrayLiteral("SAREK_D3D11"));
+        QCOMPARE(readBytes(gameDir + QStringLiteral("/dxgi.dll")), QByteArrayLiteral("SAREK_DXGI"));
+        QCOMPARE(readBytes(origD3d11 + QLatin1String(vkiz::LayerInstaller::kBackupSuffix)),
+                 QByteArrayLiteral("ORIG_D3D11"));
+
+        // Shader cache discovery & clear
+        const QString dxvkCache = gameDir + QStringLiteral("/OldGame.dxvk-cache");
+        const QString vkd3dCache = gameDir + QStringLiteral("/vkd3d-proton.cache");
+        const QString keepSave = gameDir + QStringLiteral("/savegame.sav");
+        writeBytes(dxvkCache, "SHADER_CACHE_1");
+        writeBytes(vkd3dCache, "SHADER_CACHE_2");
+        writeBytes(keepSave, "KEEP_ME");
+
+        const vkiz::ShaderCacheInfo cacheInfo = vkiz::LayerInstaller::findShaderCacheFiles(gameDir);
+        QCOMPARE(cacheInfo.files.size(), 2);
+        QVERIFY(cacheInfo.totalBytes > 0);
+        QVERIFY(vkiz::LayerInstaller::clearShaderCache(gameDir).success);
+        QVERIFY(!QFileInfo::exists(dxvkCache));
+        QVERIFY(!QFileInfo::exists(vkd3dCache));
+        QCOMPARE(readBytes(keepSave), QByteArrayLiteral("KEEP_ME"));
+
+        // Generalized Steam launch options (no space before &&) + HUD env builder
+        QMap<QString, QString> userEnv;
+        userEnv.insert(QStringLiteral("DXVK_HUD"), QStringLiteral("fps,api"));
+        userEnv.insert(QStringLiteral("DXVK_FILTER_DEVICE_NAME"), QStringLiteral("RTX 3060"));
+        const QString steamOpts = vkiz::LayerInstaller::buildSteamLaunchOptions(userEnv);
+        QVERIFY(!steamOpts.contains(QStringLiteral(" &&")));
+        QVERIFY(steamOpts.contains(QStringLiteral("set DXVK_HUD=fps,api&&")));
+        QVERIFY(steamOpts.contains(QStringLiteral("&&%command%")));
+
+        const QMap<QString, QString> hudEnv =
+            vkiz::LayerInstaller::buildLaunchEnvironment(game, {}, /*enableHud=*/true);
+        QCOMPARE(hudEnv.value(QStringLiteral("DXVK_HUD")), QStringLiteral("full"));
+    }
 };
 
 QTEST_MAIN(TestLayerInstaller)

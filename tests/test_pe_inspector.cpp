@@ -133,6 +133,55 @@ private slots:
         QCOMPARE(info.architecture, vkiz::Architecture::Unknown);
         QVERIFY(!err.isEmpty());
     }
+
+    void detectsDelayLoadedGraphicsDlls() {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+
+        // Minimal PE32+ with ZERO standard imports and a Delay-Load Import Directory (index 13)
+        const int peOffset = 0x80;
+        const int optSize = 0xF0;
+        const int sectionTableOff = peOffset + 24 + optSize;
+        const int sectionRawPtr = 0x200;
+        const uint32_t sectionRva = 0x1000;
+        const int sectionSize = 0x400;
+
+        QByteArray buf(sectionRawPtr + sectionSize, '\0');
+        writeU16(buf, 0, 0x5A4D);
+        writeU32(buf, 0x3C, peOffset);
+        writeU32(buf, peOffset, 0x00004550);
+        writeU16(buf, peOffset + 4, 0x8664);
+        writeU16(buf, peOffset + 6, 1);
+        writeU16(buf, peOffset + 20, static_cast<uint16_t>(optSize));
+
+        const int optOff = peOffset + 24;
+        writeU16(buf, optOff, 0x020B);
+        writeU32(buf, optOff + 108, 16);
+        const int dataDirOff = optOff + 112;
+        // Delay-load import directory is index 13 (offset 13 * 8 = 104)
+        writeU32(buf, dataDirOff + 104, sectionRva);
+        writeU32(buf, dataDirOff + 108, 64);
+
+        writeU32(buf, sectionTableOff + 8, sectionSize);
+        writeU32(buf, sectionTableOff + 12, sectionRva);
+        writeU32(buf, sectionTableOff + 16, sectionSize);
+        writeU32(buf, sectionTableOff + 20, sectionRawPtr);
+
+        // ImgDelayDescr[0]: grAttrs = 1 (RVA), szName = sectionRva + 0x80
+        writeU32(buf, sectionRawPtr + 0, 1);
+        writeU32(buf, sectionRawPtr + 4, sectionRva + 0x80);
+        const QByteArray dll = QByteArrayLiteral("d3d12.dll");
+        buf.replace(sectionRawPtr + 0x80, dll.size(), dll);
+        buf[sectionRawPtr + 0x80 + dll.size()] = '\0';
+
+        const QString exe = dir.filePath(QStringLiteral("ue5_delayload.exe"));
+        QVERIFY(writeFile(exe, buf));
+
+        const vkiz::ExecutableInfo info = vkiz::PeInspector::inspectExecutable(exe);
+        QCOMPARE(info.architecture, vkiz::Architecture::X64);
+        QVERIFY(info.detectedApis.contains(vkiz::GraphicsApi::DirectX12));
+        QVERIFY(info.importedGraphicsDlls.contains(QStringLiteral("d3d12.dll")));
+    }
 };
 
 QTEST_MAIN(TestPeInspector)

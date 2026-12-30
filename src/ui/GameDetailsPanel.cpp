@@ -119,12 +119,22 @@ void GameDetailsPanel::buildUi() {
     m_installedSummaryLabel->setWordWrap(true);
     instLayout->addWidget(m_installedSummaryLabel);
 
+    m_integrityLabel = new QLabel(m_installedGroup);
+    m_integrityLabel->setWordWrap(true);
+    m_integrityLabel->setVisible(false);
+    instLayout->addWidget(m_integrityLabel);
+
     m_installedFilesLabel = new QLabel(m_installedGroup);
     m_installedFilesLabel->setWordWrap(true);
     m_installedFilesLabel->setStyleSheet(QStringLiteral("color: #9aa4bd; font-size: 8.6pt;"));
     instLayout->addWidget(m_installedFilesLabel);
 
-    auto* btnRow = new QHBoxLayout();
+    m_shaderCacheLabel = new QLabel(m_installedGroup);
+    m_shaderCacheLabel->setWordWrap(true);
+    m_shaderCacheLabel->setStyleSheet(QStringLiteral("color: #9aa4bd; font-size: 8.6pt;"));
+    instLayout->addWidget(m_shaderCacheLabel);
+
+    auto* btnRow1 = new QHBoxLayout();
     m_installBtn = new QPushButton(QStringLiteral("Install Layer"), m_installedGroup);
     m_installBtn->setObjectName(QStringLiteral("primaryButton"));
     connect(m_installBtn, &QPushButton::clicked, this, [this]() {
@@ -136,17 +146,46 @@ void GameDetailsPanel::buildUi() {
         if (!m_currentGameId.isEmpty()) emit updateRequested(m_currentGameId);
     });
 
+    m_repairBtn = new QPushButton(QStringLiteral("Repair Layer"), m_installedGroup);
+    m_repairBtn->setObjectName(QStringLiteral("primaryButton"));
+    m_repairBtn->setVisible(false);
+    connect(m_repairBtn, &QPushButton::clicked, this, [this]() {
+        if (!m_currentGameId.isEmpty()) emit repairRequested(m_currentGameId);
+    });
+
     m_uninstallBtn = new QPushButton(QStringLiteral("Uninstall"), m_installedGroup);
     m_uninstallBtn->setObjectName(QStringLiteral("dangerButton"));
     connect(m_uninstallBtn, &QPushButton::clicked, this, [this]() {
         if (!m_currentGameId.isEmpty()) emit uninstallRequested(m_currentGameId);
     });
 
+    btnRow1->addWidget(m_installBtn);
+    btnRow1->addWidget(m_updateBtn);
+    btnRow1->addWidget(m_repairBtn);
+    btnRow1->addWidget(m_uninstallBtn);
+    btnRow1->addStretch();
+    instLayout->addLayout(btnRow1);
+
+    auto* btnRow2 = new QHBoxLayout();
+    m_editConfBtn = new QPushButton(QStringLiteral("Edit dxvk.conf"), m_installedGroup);
+    m_editConfBtn->setToolTip(
+        QStringLiteral("Open visual editor for dxvk.conf (HUD, FPS cap, VSync, async, custom)."));
+    connect(m_editConfBtn, &QPushButton::clicked, this, [this]() {
+        if (!m_currentGameId.isEmpty()) emit editDxvkConfRequested(m_currentGameId);
+    });
+
+    m_clearCacheBtn = new QPushButton(QStringLiteral("Clear Shader Cache"), m_installedGroup);
+    m_clearCacheBtn->setToolTip(
+        QStringLiteral("Delete *.dxvk-cache, vkd3d-proton.cache*, and Mesa shader caches."));
+    connect(m_clearCacheBtn, &QPushButton::clicked, this, [this]() {
+        if (!m_currentGameId.isEmpty()) emit clearShaderCacheRequested(m_currentGameId);
+    });
+
     m_cleanDirBtn = new QPushButton(QStringLiteral("Clean Directory"), m_installedGroup);
     m_cleanDirBtn->setObjectName(QStringLiteral("dangerButton"));
     m_cleanDirBtn->setToolTip(
-        QStringLiteral("Remove all DXVK, VKD3D-Proton, and Zink DLLs, configs, caches, and logs "
-                       "from the executable folder and restore any .vulkanizator.bak backups."));
+        QStringLiteral("Remove all DXVK, DXVK-Sarek, VKD3D-Proton, and Zink DLLs, configs, "
+                       "caches, and logs from the executable folder and restore backups."));
     connect(m_cleanDirBtn, &QPushButton::clicked, this, [this]() {
         if (!m_currentGameId.isEmpty()) emit cleanDirectoryRequested(m_currentGameId);
     });
@@ -156,54 +195,86 @@ void GameDetailsPanel::buildUi() {
         if (!m_currentGameId.isEmpty()) emit openFolderRequested(m_currentGameId);
     });
 
-    btnRow->addWidget(m_installBtn);
-    btnRow->addWidget(m_updateBtn);
-    btnRow->addWidget(m_uninstallBtn);
-    btnRow->addWidget(m_cleanDirBtn);
-    btnRow->addStretch();
-    btnRow->addWidget(m_openFolderBtn);
-    instLayout->addLayout(btnRow);
+    btnRow2->addWidget(m_editConfBtn);
+    btnRow2->addWidget(m_clearCacheBtn);
+    btnRow2->addWidget(m_cleanDirBtn);
+    btnRow2->addStretch();
+    btnRow2->addWidget(m_openFolderBtn);
+    instLayout->addLayout(btnRow2);
     layout->addWidget(m_installedGroup);
 
-    // Zink launcher helper group
-    m_zinkGroup = new QGroupBox(QStringLiteral("Zink (OpenGL over Vulkan) Launch Helper"),
-                                m_contentWidget);
-    auto* zinkLayout = new QVBoxLayout(m_zinkGroup);
-    zinkLayout->setSpacing(6);
+    // Generalized Launch & Environment helper group (works for all layers & custom env vars)
+    m_launchGroup = new QGroupBox(QStringLiteral("Launch, HUD Test & Environment"),
+                                  m_contentWidget);
+    auto* launchLayout = new QVBoxLayout(m_launchGroup);
+    launchLayout->setSpacing(6);
 
-    m_zinkEnvLabel = new QLabel(
-        QStringLiteral("Required environment variables:\n"
-                       "GALLIUM_DRIVER=zink\n"
-                       "MESA_LOADER_DRIVER_OVERRIDE=zink"),
-        m_zinkGroup);
-    m_zinkEnvLabel->setStyleSheet(
-        QStringLiteral("font-family: Consolas, monospace; font-size: 8.8pt; "
+    m_envSummaryLabel = new QLabel(m_launchGroup);
+    m_envSummaryLabel->setWordWrap(true);
+    m_envSummaryLabel->setStyleSheet(
+        QStringLiteral("font-family: Consolas, monospace; font-size: 8.6pt; "
                        "background: #141720; padding: 6px; border-radius: 4px;"));
-    m_zinkEnvLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    zinkLayout->addWidget(m_zinkEnvLabel);
+    m_envSummaryLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
+    launchLayout->addWidget(m_envSummaryLabel);
 
-    m_zinkScriptStatusLabel = new QLabel(m_zinkGroup);
-    m_zinkScriptStatusLabel->setStyleSheet(QStringLiteral("color: #9aa4bd; font-size: 8.7pt;"));
-    zinkLayout->addWidget(m_zinkScriptStatusLabel);
+    m_zinkScriptStatusLabel = new QLabel(m_launchGroup);
+    m_zinkScriptStatusLabel->setStyleSheet(QStringLiteral("color: #9aa4bd; font-size: 8.6pt;"));
+    m_zinkScriptStatusLabel->setVisible(false);
+    launchLayout->addWidget(m_zinkScriptStatusLabel);
 
-    auto* zinkBtnRow = new QHBoxLayout();
-    m_launchZinkBtn = new QPushButton(QStringLiteral("Launch with Zink"), m_zinkGroup);
-    m_launchZinkBtn->setObjectName(QStringLiteral("primaryButton"));
-    connect(m_launchZinkBtn, &QPushButton::clicked, this, [this]() {
-        if (!m_currentGameId.isEmpty()) emit launchZinkRequested(m_currentGameId);
+    auto* launchBtnRow = new QHBoxLayout();
+    m_launchBtn = new QPushButton(QStringLiteral("Launch Game"), m_launchGroup);
+    m_launchBtn->setObjectName(QStringLiteral("primaryButton"));
+    connect(m_launchBtn, &QPushButton::clicked, this, [this]() {
+        if (!m_currentGameId.isEmpty()) emit launchGameRequested(m_currentGameId, false);
+    });
+
+    m_testHudBtn = new QPushButton(QStringLiteral("Test with HUD"), m_launchGroup);
+    m_testHudBtn->setToolTip(QStringLiteral(
+        "Launch temporarily with DXVK_HUD / VKD3D_DEBUG / GALLIUM_HUD enabled to confirm "
+        "which graphics API and translation layer are active."));
+    connect(m_testHudBtn, &QPushButton::clicked, this, [this]() {
+        if (!m_currentGameId.isEmpty()) emit launchGameRequested(m_currentGameId, true);
+    });
+
+    m_editEnvBtn = new QPushButton(QStringLiteral("Env Vars..."), m_launchGroup);
+    connect(m_editEnvBtn, &QPushButton::clicked, this, [this]() {
+        if (!m_currentGameId.isEmpty()) emit editEnvVarsRequested(m_currentGameId);
     });
 
     m_copySteamOptsBtn =
-        new QPushButton(QStringLiteral("Copy Steam Launch Options"), m_zinkGroup);
-    connect(m_copySteamOptsBtn, &QPushButton::clicked, this, []() {
-        QApplication::clipboard()->setText(LayerInstaller::buildSteamZinkLaunchOptions());
+        new QPushButton(QStringLiteral("Copy Steam Launch Options"), m_launchGroup);
+    connect(m_copySteamOptsBtn, &QPushButton::clicked, this, [this]() {
+        if (!m_hasCurrentGame) return;
+        const QMap<QString, QString> effective = LayerInstaller::buildLaunchEnvironment(
+            m_currentGame, m_currentUserEnv, /*enableHud=*/false);
+        QString opts = LayerInstaller::buildSteamLaunchOptions(effective);
+        if (opts.isEmpty()) {
+            const bool isOpenGl =
+                m_currentGame.currentExecutable() &&
+                m_currentGame.currentExecutable()->detectedApis.contains(GraphicsApi::OpenGL);
+            if (isOpenGl) {
+                opts = LayerInstaller::buildSteamZinkLaunchOptions();
+            }
+        }
+        if (opts.isEmpty()) {
+            QMessageBox::information(
+                this, QStringLiteral("Steam Launch Options"),
+                QStringLiteral("No environment variables are configured for this game yet. "
+                               "Click \"Env Vars...\" to configure DXVK_HUD, GPU filter, or "
+                               "custom variables."));
+            return;
+        }
+        QApplication::clipboard()->setText(opts);
     });
 
-    zinkBtnRow->addWidget(m_launchZinkBtn);
-    zinkBtnRow->addWidget(m_copySteamOptsBtn);
-    zinkBtnRow->addStretch();
-    zinkLayout->addLayout(zinkBtnRow);
-    layout->addWidget(m_zinkGroup);
+    launchBtnRow->addWidget(m_launchBtn);
+    launchBtnRow->addWidget(m_testHudBtn);
+    launchBtnRow->addWidget(m_editEnvBtn);
+    launchBtnRow->addWidget(m_copySteamOptsBtn);
+    launchBtnRow->addStretch();
+    launchLayout->addLayout(launchBtnRow);
+    layout->addWidget(m_launchGroup);
 
     // Translation layer log viewer group
     m_logsGroup = new QGroupBox(QStringLiteral("Translation Layer Logs (DXVK / VKD3D / Zink)"),
@@ -286,13 +357,14 @@ void GameDetailsPanel::clear() {
     m_currentGameId.clear();
     m_hasCurrentGame = false;
     m_currentGame = GameEntry{};
+    m_currentUserEnv.clear();
     m_placeholderLabel->setVisible(true);
     if (auto* scroll = m_contentWidget->property("scrollContainer").value<QWidget*>()) {
         scroll->setVisible(false);
     }
 }
 
-void GameDetailsPanel::setGame(const GameEntry* game) {
+void GameDetailsPanel::setGame(const GameEntry* game, const QMap<QString, QString>& userEnvVars) {
     if (!game) {
         clear();
         return;
@@ -300,6 +372,7 @@ void GameDetailsPanel::setGame(const GameEntry* game) {
 
     m_currentGameId = game->id;
     m_currentGame = *game;
+    m_currentUserEnv = userEnvVars;
     m_hasCurrentGame = true;
     m_placeholderLabel->setVisible(false);
     if (auto* scroll = m_contentWidget->property("scrollContainer").value<QWidget*>()) {
@@ -317,7 +390,7 @@ void GameDetailsPanel::setGame(const GameEntry* game) {
     updateExecutableDetails(*game);
     updateCompatibilityBox(*game);
     updateInstalledBox(*game);
-    updateZinkBox(*game);
+    updateLaunchEnvBox(*game);
     refreshLogs(*game);
 }
 
@@ -424,8 +497,30 @@ void GameDetailsPanel::updateCompatibilityBox(const GameEntry& game) {
 }
 
 void GameDetailsPanel::updateInstalledBox(const GameEntry& game) {
-    m_cleanDirBtn->setEnabled(game.currentExecutable() != nullptr || !game.installDir.isEmpty());
+    const ExecutableInfo* exe = game.currentExecutable();
+    const QString targetDir =
+        (exe && !exe->absolutePath.isEmpty()) ? QFileInfo(exe->absolutePath).absolutePath()
+                                              : game.installDir;
+
+    m_cleanDirBtn->setEnabled(exe != nullptr || !game.installDir.isEmpty());
+    m_editConfBtn->setEnabled(exe != nullptr);
+
+    // Shader cache status
+    const ShaderCacheInfo cacheInfo = LayerInstaller::findShaderCacheFiles(targetDir);
+    if (cacheInfo.files.isEmpty()) {
+        m_shaderCacheLabel->setText(QStringLiteral("Shader cache: None detected in game folder"));
+        m_clearCacheBtn->setEnabled(false);
+    } else {
+        const double mb = static_cast<double>(cacheInfo.totalBytes) / (1024.0 * 1024.0);
+        m_shaderCacheLabel->setText(QStringLiteral("Shader cache: %1 file(s) (%2 MB)")
+                                        .arg(cacheInfo.files.size())
+                                        .arg(mb, 0, 'f', 2));
+        m_clearCacheBtn->setEnabled(true);
+    }
+
     if (!game.hasInstalledLayer) {
+        m_integrityLabel->setVisible(false);
+        m_repairBtn->setVisible(false);
         if (game.hasUntrackedLayerFiles()) {
             m_installedSummaryLabel->setText(
                 QStringLiteral("<span style='color:#fbbf24;'><b>Untracked / External layer "
@@ -438,7 +533,7 @@ void GameDetailsPanel::updateInstalledBox(const GameEntry& game) {
             m_installedSummaryLabel->setText(QStringLiteral("No translation layer installed."));
             m_installedFilesLabel->clear();
         }
-        m_installBtn->setEnabled(game.currentExecutable() != nullptr);
+        m_installBtn->setEnabled(exe != nullptr);
         m_updateBtn->setEnabled(false);
         m_uninstallBtn->setEnabled(false);
         return;
@@ -448,11 +543,45 @@ void GameDetailsPanel::updateInstalledBox(const GameEntry& game) {
     QString summary = QStringLiteral("<b>%1 %2</b> (%3)")
                           .arg(layerTypeToString(s.layer), s.version,
                                architectureToString(s.architecture));
+    if (!game.availableUpdateVersion.isEmpty()) {
+        summary += QStringLiteral("  <span style='color:#60a5fa;'><b>• Update available: %1</b></span>")
+                       .arg(game.availableUpdateVersion.toHtmlEscaped());
+    }
     if (s.hasPairedDxvk) {
         summary += QStringLiteral("<br>Paired dxgi.dll: %1 %2")
                        .arg(layerTypeToString(s.pairedDxvkLayer), s.pairedDxvkVersion);
     }
     m_installedSummaryLabel->setText(summary);
+
+    // SHA-256 integrity banner
+    if (game.integrity.needsRepair()) {
+        QStringList issues;
+        if (!game.integrity.missingFiles.isEmpty()) {
+            QStringList names;
+            for (const QString& p : game.integrity.missingFiles) {
+                names << QFileInfo(p).fileName();
+            }
+            issues << QStringLiteral("Missing: %1").arg(names.join(QStringLiteral(", ")));
+        }
+        if (!game.integrity.modifiedFiles.isEmpty()) {
+            QStringList names;
+            for (const QString& p : game.integrity.modifiedFiles) {
+                names << QFileInfo(p).fileName();
+            }
+            issues << QStringLiteral("Modified: %1").arg(names.join(QStringLiteral(", ")));
+        }
+        m_integrityLabel->setText(
+            QStringLiteral("<b>Integrity Warning (files changed on disk):</b> %1")
+                .arg(issues.join(QStringLiteral(" • ")).toHtmlEscaped()));
+        m_integrityLabel->setStyleSheet(QStringLiteral(
+            "background-color: #4a3512; border: 1px solid #f59e0b; border-radius: 5px; "
+            "padding: 6px 8px; color: #fde68a; font-size: 8.6pt;"));
+        m_integrityLabel->setVisible(true);
+        m_repairBtn->setVisible(true);
+    } else {
+        m_integrityLabel->setVisible(false);
+        m_repairBtn->setVisible(false);
+    }
 
     QStringList names;
     for (auto it = s.installedFiles.constBegin(); it != s.installedFiles.constEnd(); ++it) {
@@ -469,28 +598,51 @@ void GameDetailsPanel::updateInstalledBox(const GameEntry& game) {
     m_uninstallBtn->setEnabled(true);
 }
 
-void GameDetailsPanel::updateZinkBox(const GameEntry& game) {
+void GameDetailsPanel::updateLaunchEnvBox(const GameEntry& game) {
     const ExecutableInfo* exe = game.currentExecutable();
+    const bool hasExe = (exe != nullptr && QFileInfo::exists(exe->absolutePath));
+    m_launchBtn->setEnabled(hasExe);
+    m_testHudBtn->setEnabled(hasExe);
+
+    const bool zinkInstalled =
+        game.hasInstalledLayer && game.installedLayer.layer == LayerType::Zink;
+    m_launchBtn->setText(zinkInstalled ? QStringLiteral("Launch with Zink")
+                                       : QStringLiteral("Launch Game"));
+
+    const QMap<QString, QString> effectiveEnv =
+        LayerInstaller::buildLaunchEnvironment(game, m_currentUserEnv, /*enableHud=*/false);
+    if (effectiveEnv.isEmpty()) {
+        m_envSummaryLabel->setText(
+            QStringLiteral("No custom environment variables configured.\n"
+                           "Use \"Test with HUD\" to launch with a temporary Vulkan/DXVK/VKD3D "
+                           "overlay, or \"Env Vars...\" to configure GPU filter / HUD / VKD3D."));
+    } else {
+        QStringList lines;
+        for (auto it = effectiveEnv.constBegin(); it != effectiveEnv.constEnd(); ++it) {
+            lines << QStringLiteral("%1=%2").arg(it.key(), it.value());
+        }
+        m_envSummaryLabel->setText(lines.join(QLatin1Char('\n')));
+    }
+
     bool hasOpenGl = exe && exe->detectedApis.contains(GraphicsApi::OpenGL);
     if (!hasOpenGl && game.hasCompatibilityEntry) {
         hasOpenGl = game.compatibility.graphicsApis.contains(GraphicsApi::OpenGL);
     }
-    const bool zinkInstalled =
-        game.hasInstalledLayer && game.installedLayer.layer == LayerType::Zink;
-    m_zinkGroup->setVisible(hasOpenGl || zinkInstalled);
-
-    if (m_zinkGroup->isVisible() && exe) {
+    if ((hasOpenGl || zinkInstalled) && exe) {
         const QString batPath = QFileInfo(exe->absolutePath).absolutePath() + QLatin1Char('/') +
                                 QLatin1String(LayerInstaller::kZinkLauncherScriptName);
         if (QFileInfo::exists(batPath)) {
             m_zinkScriptStatusLabel->setText(
-                QStringLiteral("Helper script present: %1")
+                QStringLiteral("Zink helper script present: %1")
                     .arg(QLatin1String(LayerInstaller::kZinkLauncherScriptName)));
         } else {
             m_zinkScriptStatusLabel->setText(
-                QStringLiteral("No helper script generated yet (optional during Zink install)."));
+                QStringLiteral("Zink: requires GALLIUM_DRIVER=zink and "
+                               "MESA_LOADER_DRIVER_OVERRIDE=zink."));
         }
-        m_launchZinkBtn->setEnabled(zinkInstalled);
+        m_zinkScriptStatusLabel->setVisible(true);
+    } else {
+        m_zinkScriptStatusLabel->setVisible(false);
     }
 }
 

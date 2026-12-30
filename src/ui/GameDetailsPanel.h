@@ -7,6 +7,8 @@
 
 #include "core/Types.h"
 
+#include <QMap>
+#include <QString>
 #include <QWidget>
 
 class QComboBox;
@@ -28,7 +30,7 @@ public:
     explicit GameDetailsPanel(QWidget* parent = nullptr);
 
     /** @brief Display the specified game entry (or clear the panel when nullptr). */
-    void setGame(const GameEntry* game);
+    void setGame(const GameEntry* game, const QMap<QString, QString>& userEnvVars = {});
 
     /** @brief Clear the panel to its empty state. */
     void clear();
@@ -43,14 +45,26 @@ signals:
     /** @brief Emitted when the user clicks Update Layer. */
     void updateRequested(const QString& gameId);
 
+    /** @brief Emitted when the user clicks Repair Layer. */
+    void repairRequested(const QString& gameId);
+
     /** @brief Emitted when the user clicks Uninstall Layer. */
     void uninstallRequested(const QString& gameId);
 
     /** @brief Emitted when the user clicks Clean Directory. */
     void cleanDirectoryRequested(const QString& gameId);
 
-    /** @brief Emitted when the user clicks Launch with Zink. */
-    void launchZinkRequested(const QString& gameId);
+    /** @brief Emitted when the user clicks Edit dxvk.conf. */
+    void editDxvkConfRequested(const QString& gameId);
+
+    /** @brief Emitted when the user clicks Clear Shader Cache. */
+    void clearShaderCacheRequested(const QString& gameId);
+
+    /** @brief Emitted when the user clicks Launch Game or Test with HUD. */
+    void launchGameRequested(const QString& gameId, bool withHud);
+
+    /** @brief Emitted when the user clicks Edit Env Vars. */
+    void editEnvVarsRequested(const QString& gameId);
 
     /** @brief Emitted when the user clicks Open Game Folder. */
     void openFolderRequested(const QString& gameId);
@@ -61,12 +75,13 @@ private:
     void updateAntiCheatBanner(const GameEntry& game);
     void updateCompatibilityBox(const GameEntry& game);
     void updateInstalledBox(const GameEntry& game);
-    void updateZinkBox(const GameEntry& game);
+    void updateLaunchEnvBox(const GameEntry& game);
     void refreshLogs(const GameEntry& game);
     void displaySelectedLog();
 
     QString m_currentGameId;
     GameEntry m_currentGame;
+    QMap<QString, QString> m_currentUserEnv;
     bool m_hasCurrentGame = false;
     bool m_updatingExeCombo = false;
     bool m_updatingLogCombo = false;
@@ -90,17 +105,24 @@ private:
 
     QGroupBox* m_installedGroup = nullptr;
     QLabel* m_installedSummaryLabel = nullptr;
+    QLabel* m_integrityLabel = nullptr;
     QLabel* m_installedFilesLabel = nullptr;
+    QLabel* m_shaderCacheLabel = nullptr;
     QPushButton* m_installBtn = nullptr;
     QPushButton* m_updateBtn = nullptr;
+    QPushButton* m_repairBtn = nullptr;
     QPushButton* m_uninstallBtn = nullptr;
+    QPushButton* m_editConfBtn = nullptr;
+    QPushButton* m_clearCacheBtn = nullptr;
     QPushButton* m_cleanDirBtn = nullptr;
     QPushButton* m_openFolderBtn = nullptr;
 
-    QGroupBox* m_zinkGroup = nullptr;
-    QLabel* m_zinkEnvLabel = nullptr;
+    QGroupBox* m_launchGroup = nullptr;
+    QLabel* m_envSummaryLabel = nullptr;
     QLabel* m_zinkScriptStatusLabel = nullptr;
-    QPushButton* m_launchZinkBtn = nullptr;
+    QPushButton* m_launchBtn = nullptr;
+    QPushButton* m_testHudBtn = nullptr;
+    QPushButton* m_editEnvBtn = nullptr;
     QPushButton* m_copySteamOptsBtn = nullptr;
 
     QGroupBox* m_logsGroup = nullptr;

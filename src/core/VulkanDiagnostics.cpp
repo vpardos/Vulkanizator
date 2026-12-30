@@ -192,7 +192,7 @@ void evaluateDxvkRules(const VulkanGpuInfo& gpu, const QString& versionTag,
                     .arg(label, versionTag, gpu.name, cls, gpu.apiVersionString));
             result.recommendations.append(
                 vendorUpdateRecommendation(
-                    gpu, QStringLiteral(", or use legacy DXVK v1.10.3 if your GPU lacks Vulkan 1.3")));
+                    gpu, QStringLiteral(", or install DXVK-Sarek (Vulkan 1.1+) if your GPU lacks Vulkan 1.3")));
             return;
         }
         if (!gpu.hasLoadStoreOpNone) {
@@ -232,7 +232,7 @@ void evaluateDxvkRules(const VulkanGpuInfo& gpu, const QString& versionTag,
                     .arg(label, versionTag, gpu.name, cls, gpu.apiVersionString));
             result.recommendations.append(
                 vendorUpdateRecommendation(
-                    gpu, QStringLiteral(", or use legacy DXVK v1.10.3 if your GPU lacks Vulkan 1.3")));
+                    gpu, QStringLiteral(", or install DXVK-Sarek (Vulkan 1.1+) if your GPU lacks Vulkan 1.3")));
         }
     }
 }
@@ -469,6 +469,15 @@ PreflightResult VulkanDiagnostics::evaluateLayerCompatibility(const VulkanReport
 
     if (layer == LayerType::Dxvk || layer == LayerType::DxvkGplAsync) {
         evaluateDxvkRules(*gpu, layerVersion, layerTypeToString(layer), result);
+    } else if (layer == LayerType::DxvkSarek) {
+        if (!meetsApiVersion(*gpu, 1, 1)) {
+            result.compatible = false;
+            result.severity = QStringLiteral("warning");
+            result.warnings.append(
+                QStringLiteral("DXVK-Sarek %1 requires Vulkan 1.1+, but %2 (%3) reports Vulkan %4.")
+                    .arg(layerVersion, gpu->name, gpuClass, gpu->apiVersionString));
+            result.recommendations.append(vendorUpdateRecommendation(*gpu, {}));
+        }
     } else if (layer == LayerType::Vkd3dProton) {
         if (!meetsApiVersion(*gpu, 1, 3)) {
             result.compatible = false;

@@ -77,7 +77,7 @@
           },
           "recommendedLayer": {
             "type": ["string", "null"],
-            "enum": ["dxvk", "dxvk-gplasync", "vkd3d-proton", "zink", null]
+            "enum": ["dxvk", "dxvk-gplasync", "dxvk-sarek", "vkd3d-proton", "zink", null]
           },
           "recommendedApis": {
             "type": "array",

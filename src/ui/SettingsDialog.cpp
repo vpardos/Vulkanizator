@@ -1,9 +1,11 @@
 #include "ui/SettingsDialog.h"
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QFileDialog>
 #include <QFormLayout>
+#include <QGridLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QLineEdit>
@@ -16,13 +18,34 @@ namespace vkiz {
 SettingsDialog::SettingsDialog(const AppSettings& currentSettings, QWidget* parent)
     : QDialog(parent), m_originalSettings(currentSettings) {
     setWindowTitle(QStringLiteral("Vulkanizator Settings"));
-    resize(560, 400);
+    resize(560, 460);
     buildUi(currentSettings);
 }
 
 void SettingsDialog::buildUi(const AppSettings& currentSettings) {
     auto* layout = new QVBoxLayout(this);
     layout->setSpacing(10);
+
+    // Launcher auto-detection toggles
+    auto* launchersGroup = new QGroupBox(QStringLiteral("Auto-Detect Game Launchers"), this);
+    auto* launcherGrid = new QGridLayout(launchersGroup);
+    m_chkScanSteam = new QCheckBox(QStringLiteral("Steam"), launchersGroup);
+    m_chkScanSteam->setChecked(currentSettings.scanSteam);
+    m_chkScanEpic = new QCheckBox(QStringLiteral("Epic Games"), launchersGroup);
+    m_chkScanEpic->setChecked(currentSettings.scanEpic);
+    m_chkScanGog = new QCheckBox(QStringLiteral("GOG Galaxy"), launchersGroup);
+    m_chkScanGog->setChecked(currentSettings.scanGog);
+    m_chkScanUbisoft = new QCheckBox(QStringLiteral("Ubisoft Connect"), launchersGroup);
+    m_chkScanUbisoft->setChecked(currentSettings.scanUbisoft);
+    m_chkScanEaApp = new QCheckBox(QStringLiteral("EA App"), launchersGroup);
+    m_chkScanEaApp->setChecked(currentSettings.scanEaApp);
+
+    launcherGrid->addWidget(m_chkScanSteam, 0, 0);
+    launcherGrid->addWidget(m_chkScanEpic, 0, 1);
+    launcherGrid->addWidget(m_chkScanGog, 0, 2);
+    launcherGrid->addWidget(m_chkScanUbisoft, 1, 0);
+    launcherGrid->addWidget(m_chkScanEaApp, 1, 1);
+    layout->addWidget(launchersGroup);
 
     // Custom scan directories
     auto* scanGroup = new QGroupBox(QStringLiteral("Custom Game Scan Folders"), this);
@@ -95,6 +118,11 @@ void SettingsDialog::buildUi(const AppSettings& currentSettings) {
 
 AppSettings SettingsDialog::settings() const {
     AppSettings s = m_originalSettings;
+    s.scanSteam = m_chkScanSteam->isChecked();
+    s.scanEpic = m_chkScanEpic->isChecked();
+    s.scanGog = m_chkScanGog->isChecked();
+    s.scanUbisoft = m_chkScanUbisoft->isChecked();
+    s.scanEaApp = m_chkScanEaApp->isChecked();
     s.customScanDirs.clear();
     for (int i = 0; i < m_scanDirsList->count(); ++i) {
         s.customScanDirs.append(m_scanDirsList->item(i)->text());

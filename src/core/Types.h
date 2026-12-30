@@ -38,6 +38,7 @@ enum class GraphicsApi {
 enum class LayerType {
     Dxvk,
     DxvkGplAsync,
+    DxvkSarek,
     Vkd3dProton,
     Zink,
 };
@@ -56,8 +57,38 @@ enum class CompatibilityStatus {
 enum class GameSource {
     Steam,
     Epic,
+    Gog,
+    Ubisoft,
+    EaApp,
     CustomFolder,
     Manual,
+};
+
+/** @brief Integrity verification status of a Vulkanizator-managed installation. */
+enum class LayerIntegrityStatus {
+    NotInstalled,
+    Intact,
+    Modified,
+    Missing,
+};
+
+/** @brief Detailed SHA-256 verification result for a tracked layer installation. */
+struct LayerIntegrityReport {
+    LayerIntegrityStatus status = LayerIntegrityStatus::NotInstalled;
+    QStringList intactFiles;
+    QStringList modifiedFiles;
+    QStringList missingFiles;
+
+    /** @brief Return true when any tracked DLL is missing or modified on disk. */
+    bool needsRepair() const {
+        return status == LayerIntegrityStatus::Modified || status == LayerIntegrityStatus::Missing;
+    }
+};
+
+/** @brief Summary of translation-layer shader cache files inside a game directory. */
+struct ShaderCacheInfo {
+    QStringList files;
+    qint64 totalBytes = 0;
 };
 
 /** @brief A single heuristic anti-cheat match found inside a game directory. */
@@ -155,6 +186,12 @@ struct GameEntry {
 
     bool hasInstalledLayer = false;
     InstalledLayerState installedLayer;
+
+    /** @brief Result of verifying tracked DLL hashes on disk. */
+    LayerIntegrityReport integrity;
+
+    /** @brief Optional newer driver-compatible version tag discovered online for installedLayer. */
+    QString availableUpdateVersion;
 
     /** @brief Known translation-layer DLL filenames found in the selected executable's folder. */
     QStringList detectedExternalLayerFiles;

@@ -26,6 +26,15 @@ namespace vkiz {
  */
 using ScanProgressCallback = std::function<void(const QString& message, int completed, int total)>;
 
+/** @brief Lightweight descriptor returned by launcher discovery before PE inspection. */
+struct LauncherGameRecord {
+    QString id;
+    QString title;
+    GameSource source = GameSource::Manual;
+    QString installDir;
+    QString preferredExe;
+};
+
 /**
  * @brief Discovers games and enriches them with PE info, anti-cheat findings, DB entries, and
  *        current Vulkanizator installation state.
@@ -38,18 +47,32 @@ public:
     GameDetector(const CompatibilityDatabase& db, const AntiCheatDetector& acDetector,
                  const SettingsStore& settingsStore);
 
-    /**
-     * @brief Override the Epic manifests directory (useful for unit tests).
-     */
+    /** @brief Override the Epic manifests directory (useful for unit tests). */
     void setEpicManifestsDirOverride(const QString& dir) { m_epicManifestsOverride = dir; }
 
-    /**
-     * @brief Override Steam library roots (useful for unit tests).
-     */
+    /** @brief Override Steam library roots (useful for unit tests). */
     void setSteamRootOverride(const QString& dir) { m_steamRootOverride = dir; }
 
+    /** @brief Override GOG Galaxy discovered records (useful for unit tests). */
+    void setGogGamesOverride(const QVector<LauncherGameRecord>& records) {
+        m_hasGogOverride = true;
+        m_gogOverride = records;
+    }
+
+    /** @brief Override Ubisoft Connect discovered records (useful for unit tests). */
+    void setUbisoftGamesOverride(const QVector<LauncherGameRecord>& records) {
+        m_hasUbisoftOverride = true;
+        m_ubisoftOverride = records;
+    }
+
+    /** @brief Override EA App discovered records (useful for unit tests). */
+    void setEaGamesOverride(const QVector<LauncherGameRecord>& records) {
+        m_hasEaOverride = true;
+        m_eaOverride = records;
+    }
+
     /**
-     * @brief Scan all enabled sources (Steam, Epic, custom folders, manual executables).
+     * @brief Scan all enabled sources (Steam, Epic, GOG, Ubisoft, EA App, custom folders, manual).
      *
      * Runs in two phases: fast manifest/folder discovery (progress total == 0) followed by
      * per-game executable inspection, anti-cheat scanning, and DB enrichment (determinate progress).
@@ -65,6 +88,15 @@ public:
 
     /** @brief Detect Epic Games Launcher titles via ProgramData JSON .item manifests. */
     QVector<GameEntry> detectEpicGames() const;
+
+    /** @brief Detect GOG Galaxy titles via Windows registry keys. */
+    QVector<GameEntry> detectGogGames() const;
+
+    /** @brief Detect Ubisoft Connect titles via Windows registry keys. */
+    QVector<GameEntry> detectUbisoftGames() const;
+
+    /** @brief Detect EA App / Origin titles via Windows registry keys and default library dir. */
+    QVector<GameEntry> detectEaAppGames() const;
 
     /** @brief Scan custom folders recursively for candidate game executables. */
     QVector<GameEntry> detectCustomFolderGames(const QStringList& folders) const;
@@ -85,15 +117,26 @@ public:
     static bool isIgnoredExecutableName(const QString& fileName);
 
 private:
+    QVector<LauncherGameRecord> discoverGogRecords() const;
+    QVector<LauncherGameRecord> discoverUbisoftRecords() const;
+    QVector<LauncherGameRecord> discoverEaRecords() const;
+    QVector<GameEntry> materializeLauncherRecords(const QVector<LauncherGameRecord>& records) const;
     QVector<ExecutableInfo> findCandidateExecutables(const QString& rootDir,
                                                      const QString& preferredExe = {}) const;
-    void pickDefaultExecutable(GameEntry& game, const QString& preferredExe = {}) const;
+    void pickDefaultExecutable(GameEntry& game, const QString& preferredExe = {},
+                               const QString& rememberedPath = {}) const;
 
     const CompatibilityDatabase& m_db;
     const AntiCheatDetector& m_acDetector;
     const SettingsStore& m_settingsStore;
     QString m_epicManifestsOverride;
     QString m_steamRootOverride;
+    bool m_hasGogOverride = false;
+    QVector<LauncherGameRecord> m_gogOverride;
+    bool m_hasUbisoftOverride = false;
+    QVector<LauncherGameRecord> m_ubisoftOverride;
+    bool m_hasEaOverride = false;
+    QVector<LauncherGameRecord> m_eaOverride;
 };
 
 } // namespace vkiz

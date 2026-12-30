@@ -5,6 +5,22 @@ All notable changes to **Vulkanizator** will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-29
+
+### Added
+- **DXVK-Sarek support (`pythonlover02/DXVK-Sarek`):** Full release fetching, installation, pre-flight compatibility (Vulkan 1.1+), and automatic recommendation for legacy Vulkan 1.1/1.2 GPUs.
+- **Additional game launchers:** Auto-detection for **GOG Galaxy**, **Ubisoft Connect**, and **EA App** (via Windows registry / `QSettings`), with per-launcher toggles in Settings and source filters in the main window.
+- **Visual `dxvk.conf` editor (`DxvkConfig` + `DxvkConfigDialog`):** Comment-preserving parser and graphical editor for `dxvk.hud`, FPS limits, VSync (`dxgi.syncInterval`), `tearFree`, frame latency, compiler threads, and async/GPL options without reinstalling layers.
+- **Per-game environment variables & "Test with HUD":** Configure `DXVK_FILTER_DEVICE_NAME` (populated from detected GPUs), `DXVK_HUD`, `VKD3D_CONFIG`, `DXVK_ASYNC`, and custom variables per game, copy generalized Steam launch options for any layer, and launch directly with a temporary HUD/diagnostic overlay.
+- **SHA-256 layer integrity check & "Repair Layer":** Detects missing or externally overwritten layer DLLs (e.g., after Steam/Epic file verification) and restores them from local cache while preserving `.vulkanizator.bak` backups and `dxvk.conf`.
+- **Shader cache inspection & cleanup:** Displays shader cache file count and size (`*.dxvk-cache`, `vkd3d-proton.cache*`, `mesa_shader_cache*`) with a one-click **Clear Shader Cache** button.
+- **Layer update indicators & "Update All Layers":** Shows driver-compatible update badges in the game table and updates eligible installed layers in batch while respecting `VulkanDiagnostics` and anti-cheat safety gates.
+
+### Improved
+- **Executable & graphics API detection:** `PeInspector` now inspects PE32/PE32+ **delay-load import directories** (index 13) in addition to standard imports; `GameDetector` prioritizes Unreal Engine `*-Win64-Shipping.exe` / `Binaries/Win64` binaries over small root bootstrappers and remembers per-game user executable selections across rescans.
+- **Smart "Download Latest":** Automatically selects the newest upstream release compatible with the host GPU driver in `InstallLayerDialog`.
+- **Expanded unit test suite:** Added `test_dxvk_config` and `test_game_detector`, plus new tests for PE delay-load imports, DXVK-Sarek, integrity repair, shader caches, generalized Steam launch options, and driver-aware update selection (10 test suites total).
+
 ## [0.1.1] - 2026-12-21
 
 ### Changed

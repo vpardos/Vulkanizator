@@ -1,3 +1,4 @@
+#include "core/ReleaseManager.h"
 #include "core/VulkanDiagnostics.h"
 
 #include <QtTest/QtTest>
@@ -203,7 +204,7 @@ private slots:
         QVERIFY(arcWarn.recommendations.join(QLatin1Char(' '))
                     .contains(QStringLiteral("Intel Arc")));
 
-        // Intel iGPU legacy Vulkan 1.2 recommends DXVK 1.10.3
+        // Intel iGPU legacy Vulkan 1.2 recommends DXVK-Sarek, and DXVK-Sarek passes preflight
         const auto uhdLegacy =
             makeGpuReport(0x8086, QStringLiteral("Intel(R) UHD Graphics 630"),
                           QStringLiteral("Integrated"), 1, 2, 100, 9999, 0, false);
@@ -211,7 +212,12 @@ private slots:
             uhdLegacy, vkiz::LayerType::Dxvk, QStringLiteral("v2.4.1"));
         QVERIFY(!uhdRes.compatible);
         QVERIFY(uhdRes.recommendations.join(QLatin1Char(' '))
-                    .contains(QStringLiteral("1.10.3")));
+                    .contains(QStringLiteral("DXVK-Sarek")));
+
+        const auto sarekRes = vkiz::VulkanDiagnostics::evaluateLayerCompatibility(
+            uhdLegacy, vkiz::LayerType::DxvkSarek, QStringLiteral("v1.15.0"));
+        QVERIFY(sarekRes.compatible);
+        QCOMPARE(sarekRes.severity, QStringLiteral("ok"));
 
         // Intel Iris Xe on VKD3D-Proton 3.x warns about non-Arc iGPU limitations
         const auto irisXe =
@@ -223,6 +229,46 @@ private slots:
         QVERIFY(!irisRes.compatible);
         QVERIFY(irisRes.warnings.join(QLatin1Char(' '))
                     .contains(QStringLiteral("Non-Arc Intel iGPU")));
+    }
+
+    void parsesDxvkSarekReleasesAndSelectsCompatibleUpdates() {
+        const QByteArray sarekJson = QByteArrayLiteral(
+            "[{\"tag_name\":\"v1.15.0\",\"draft\":false,\"prerelease\":false,"
+            "\"html_url\":\"https://github.com/pythonlover02/DXVK-Sarek/releases/tag/v1.15.0\","
+            "\"published_at\":\"2026-10-01T12:00:00Z\","
+            "\"assets\":[{\"name\":\"dxvk-sarek-1.15.0.tar.gz\","
+            "\"browser_download_url\":\"https://example.com/dxvk-sarek-1.15.0.tar.gz\","
+            "\"size\":5242880}]}]");
+        const auto sarekRels =
+            vkiz::ReleaseManager::parseReleasesJson(vkiz::LayerType::DxvkSarek, sarekJson);
+        QCOMPARE(sarekRels.size(), 1);
+        QCOMPARE(sarekRels.first().version, QStringLiteral("v1.15.0"));
+        QCOMPARE(sarekRels.first().primaryAsset.name, QStringLiteral("dxvk-sarek-1.15.0.tar.gz"));
+
+        // On an older NVIDIA 531.79 driver (lacks VK_KHR_load_store_op_none), best compatible
+        // update from v2.3.1 must skip incompatible v3.2.1 and pick v2.4.1!
+        const auto oldReport = makeNvidiaReport(531, 79, false);
+        QVector<vkiz::ReleaseInfo> dxvkReleases;
+        for (const QString& ver :
+             {QStringLiteral("v3.2.1"), QStringLiteral("v2.4.1"), QStringLiteral("v2.3.1")}) {
+            vkiz::ReleaseInfo r;
+            r.layer = vkiz::LayerType::Dxvk;
+            r.version = ver;
+            r.tagName = ver;
+            dxvkReleases.append(r);
+        }
+
+        const vkiz::ReleaseInfo* bestOld = vkiz::ReleaseManager::findBestCompatibleUpdate(
+            dxvkReleases, QStringLiteral("v2.3.1"), vkiz::LayerType::Dxvk, oldReport);
+        QVERIFY(bestOld != nullptr);
+        QCOMPARE(bestOld->version, QStringLiteral("v2.4.1"));
+
+        // On a modern NVIDIA 575+ driver, v3.2.1 IS selected
+        const auto modernReport = makeNvidiaReport(575, 51, true);
+        const vkiz::ReleaseInfo* bestModern = vkiz::ReleaseManager::findBestCompatibleUpdate(
+            dxvkReleases, QStringLiteral("v2.3.1"), vkiz::LayerType::Dxvk, modernReport);
+        QVERIFY(bestModern != nullptr);
+        QCOMPARE(bestModern->version, QStringLiteral("v3.2.1"));
     }
 
     void handlesMissingLoader() {

@@ -9,6 +9,7 @@
 
 #include <QDialog>
 
+class QCheckBox;
 class QComboBox;
 class QLineEdit;
 class QListWidget;
@@ -32,6 +33,11 @@ signals:
 private:
     void buildUi(const AppSettings& currentSettings);
 
+    QCheckBox* m_chkScanSteam = nullptr;
+    QCheckBox* m_chkScanEpic = nullptr;
+    QCheckBox* m_chkScanGog = nullptr;
+    QCheckBox* m_chkScanUbisoft = nullptr;
+    QCheckBox* m_chkScanEaApp = nullptr;
     QListWidget* m_scanDirsList = nullptr;
     QLineEdit* m_cacheDirEdit = nullptr;
     QLineEdit* m_dbSyncUrlEdit = nullptr;

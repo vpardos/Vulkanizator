@@ -152,9 +152,80 @@ QString LayerInstaller::resolveArchBinDir(const QString& layerCacheDir, Architec
     return {};
 }
 
+QMap<QString, QString> LayerInstaller::buildLaunchEnvironment(
+    const GameEntry& game, const QMap<QString, QString>& userEnvVars, bool enableHud) {
+    QMap<QString, QString> env;
+
+    // 1. Curated DB env vars
+    if (game.hasCompatibilityEntry) {
+        for (auto it = game.compatibility.envVars.constBegin();
+             it != game.compatibility.envVars.constEnd(); ++it) {
+            if (!it.key().trimmed().isEmpty()) {
+                env.insert(it.key().trimmed(), it.value());
+            }
+        }
+    }
+
+    // 2. Zink required env vars
+    const bool isZink =
+        game.hasInstalledLayer && game.installedLayer.layer == LayerType::Zink;
+    if (isZink) {
+        env.insert(QStringLiteral("GALLIUM_DRIVER"), QStringLiteral("zink"));
+        env.insert(QStringLiteral("MESA_LOADER_DRIVER_OVERRIDE"), QStringLiteral("zink"));
+    }
+
+    // 3. User per-game overrides
+    for (auto it = userEnvVars.constBegin(); it != userEnvVars.constEnd(); ++it) {
+        const QString k = it.key().trimmed();
+        if (!k.isEmpty()) {
+            env.insert(k, it.value());
+        }
+    }
+
+    // 4. Optional temporary HUD / diagnostic overlay
+    if (enableHud) {
+        if (isZink) {
+            env.insert(QStringLiteral("GALLIUM_HUD"), QStringLiteral("fps,API-thread-busy"));
+        } else if (game.hasInstalledLayer &&
+                   game.installedLayer.layer == LayerType::Vkd3dProton) {
+            env.insert(QStringLiteral("DXVK_HUD"), QStringLiteral("api,fps,devinfo,gpuload"));
+            env.insert(QStringLiteral("VKD3D_DEBUG"), QStringLiteral("warn"));
+        } else {
+            env.insert(QStringLiteral("DXVK_HUD"), QStringLiteral("full"));
+        }
+    }
+
+    return env;
+}
+
+QString LayerInstaller::buildSteamLaunchOptions(const QMap<QString, QString>& envVars) {
+    QStringList setCommands;
+    for (auto it = envVars.constBegin(); it != envVars.constEnd(); ++it) {
+        QString key = it.key().trimmed();
+        QString val = it.value().trimmed();
+        key.remove(QLatin1Char('"'));
+        key.remove(QLatin1Char('\r'));
+        key.remove(QLatin1Char('\n'));
+        key.remove(QLatin1Char('&'));
+        val.remove(QLatin1Char('"'));
+        val.remove(QLatin1Char('\r'));
+        val.remove(QLatin1Char('\n'));
+        val.remove(QLatin1Char('&'));
+        if (key.isEmpty()) continue;
+        setCommands.append(QStringLiteral("set %1=%2").arg(key, val));
+    }
+    if (setCommands.isEmpty()) {
+        return {};
+    }
+    // IMPORTANT: No space before '&&' in Windows cmd.exe so trailing spaces are not added to values
+    return QStringLiteral("cmd /c \"%1&&%command%\"").arg(setCommands.join(QStringLiteral("&&")));
+}
+
 QString LayerInstaller::buildSteamZinkLaunchOptions() {
-    return QStringLiteral(
-        "cmd /c \"set GALLIUM_DRIVER=zink&&set MESA_LOADER_DRIVER_OVERRIDE=zink&&%command%\"");
+    QMap<QString, QString> zinkEnv;
+    zinkEnv.insert(QStringLiteral("GALLIUM_DRIVER"), QStringLiteral("zink"));
+    zinkEnv.insert(QStringLiteral("MESA_LOADER_DRIVER_OVERRIDE"), QStringLiteral("zink"));
+    return buildSteamLaunchOptions(zinkEnv);
 }
 
 QString LayerInstaller::buildDxvkConfContent(const InstallOptions& options) {
@@ -184,15 +255,19 @@ QString LayerInstaller::buildZinkBatchContent(const QString& exeFileName) {
     return lines.join(QStringLiteral("\r\n")) + QStringLiteral("\r\n");
 }
 
-OperationResult LayerInstaller::launchWithZink(const GameEntry& game) {
+OperationResult LayerInstaller::launchGame(const GameEntry& game,
+                                           const QMap<QString, QString>& envVars) {
     const ExecutableInfo* exe = game.currentExecutable();
     if (!exe || !QFileInfo::exists(exe->absolutePath)) {
         return OperationResult::fail(QStringLiteral("Game executable not found."));
     }
 
     QProcessEnvironment env = QProcessEnvironment::systemEnvironment();
-    env.insert(QStringLiteral("GALLIUM_DRIVER"), QStringLiteral("zink"));
-    env.insert(QStringLiteral("MESA_LOADER_DRIVER_OVERRIDE"), QStringLiteral("zink"));
+    for (auto it = envVars.constBegin(); it != envVars.constEnd(); ++it) {
+        if (!it.key().trimmed().isEmpty()) {
+            env.insert(it.key().trimmed(), it.value());
+        }
+    }
 
     QProcess proc;
     proc.setProgram(exe->absolutePath);
@@ -201,10 +276,22 @@ OperationResult LayerInstaller::launchWithZink(const GameEntry& game) {
 
     if (!proc.startDetached()) {
         return OperationResult::fail(
-            QStringLiteral("Failed to launch '%1' with Zink environment variables.")
-                .arg(exe->fileName));
+            QStringLiteral("Failed to launch '%1'.").arg(exe->fileName));
     }
-    return OperationResult::ok(QStringLiteral("Launched '%1' with Zink.").arg(exe->fileName));
+    return OperationResult::ok(QStringLiteral("Launched '%1'.").arg(exe->fileName));
+}
+
+OperationResult LayerInstaller::launchWithZink(const GameEntry& game) {
+    QMap<QString, QString> zinkEnv;
+    zinkEnv.insert(QStringLiteral("GALLIUM_DRIVER"), QStringLiteral("zink"));
+    zinkEnv.insert(QStringLiteral("MESA_LOADER_DRIVER_OVERRIDE"), QStringLiteral("zink"));
+    OperationResult res = launchGame(game, zinkEnv);
+    if (res.success) {
+        const ExecutableInfo* exe = game.currentExecutable();
+        res.message = QStringLiteral("Launched '%1' with Zink.")
+                          .arg(exe ? exe->fileName : game.title);
+    }
+    return res;
 }
 
 OperationResult LayerInstaller::removeTrackedFiles(const InstalledLayerState& state,
@@ -300,7 +387,8 @@ OperationResult LayerInstaller::install(GameEntry& game, const InstallOptions& o
         return true;
     };
 
-    if (options.layer == LayerType::Dxvk || options.layer == LayerType::DxvkGplAsync) {
+    if (options.layer == LayerType::Dxvk || options.layer == LayerType::DxvkGplAsync ||
+        options.layer == LayerType::DxvkSarek) {
         if (options.installD3d8) {
             if (!addRequired(layerBinDir, QStringLiteral("d3d8.dll"))) {
                 warnings.append(QStringLiteral("d3d8.dll not present in this DXVK version (requires DXVK 2.4+)."));
@@ -429,6 +517,7 @@ OperationResult LayerInstaller::install(GameEntry& game, const InstallOptions& o
 
     game.hasInstalledLayer = true;
     game.installedLayer = newState;
+    game.integrity = verifyInstallation(newState);
     game.detectedExternalLayerFiles.clear();
 
     return OperationResult::ok(
@@ -472,6 +561,7 @@ OperationResult LayerInstaller::uninstall(GameEntry& game) const {
     m_settingsStore.removeInstall(state.executablePath);
     game.hasInstalledLayer = false;
     game.installedLayer = InstalledLayerState{};
+    game.integrity = LayerIntegrityReport{};
     const QString targetDir = exe ? QFileInfo(exe->absolutePath).absolutePath() : game.installDir;
     QStringList remaining;
     for (const QString& p : findLayerFilesInDirectory(targetDir, false)) {
@@ -658,6 +748,7 @@ OperationResult LayerInstaller::cleanGameDirectory(GameEntry& game) const {
     m_settingsStore.removeInstallsInDirectory(targetDir);
     game.hasInstalledLayer = false;
     game.installedLayer = InstalledLayerState{};
+    game.integrity = LayerIntegrityReport{};
     game.detectedExternalLayerFiles.clear();
 
     QString summary = QStringLiteral("Cleaned '%1': removed %2 file(s)").arg(targetDir).arg(deletedCount);
@@ -666,6 +757,176 @@ OperationResult LayerInstaller::cleanGameDirectory(GameEntry& game) const {
     }
     summary += QLatin1Char('.');
     return OperationResult::ok(summary, warnings);
+}
+
+LayerIntegrityReport LayerInstaller::verifyInstallation(const InstalledLayerState& state) {
+    LayerIntegrityReport report;
+    if (state.installedFiles.isEmpty()) {
+        report.status = LayerIntegrityStatus::NotInstalled;
+        return report;
+    }
+
+    for (auto it = state.installedFiles.constBegin(); it != state.installedFiles.constEnd(); ++it) {
+        const QString& path = it.key();
+        const QString& expectedHash = it.value();
+        if (!QFileInfo::exists(path)) {
+            report.missingFiles.append(path);
+        } else if (!expectedHash.isEmpty() &&
+                   computeFileSha256(path).compare(expectedHash, Qt::CaseInsensitive) != 0) {
+            report.modifiedFiles.append(path);
+        } else {
+            report.intactFiles.append(path);
+        }
+    }
+
+    if (!report.missingFiles.isEmpty()) {
+        report.status = LayerIntegrityStatus::Missing;
+    } else if (!report.modifiedFiles.isEmpty()) {
+        report.status = LayerIntegrityStatus::Modified;
+    } else {
+        report.status = LayerIntegrityStatus::Intact;
+    }
+    return report;
+}
+
+OperationResult LayerInstaller::repair(GameEntry& game, const QString& layerCacheDir,
+                                       const QString& pairedDxvkCacheDir) const {
+    if (!game.hasInstalledLayer) {
+        return OperationResult::fail(QStringLiteral("No Vulkanizator-managed layer to repair."));
+    }
+
+    InstalledLayerState state = game.installedLayer;
+    const QString targetDir = QDir::cleanPath(QFileInfo(state.executablePath).absolutePath());
+    if (isProtectedSystemDirectory(targetDir)) {
+        return OperationResult::fail(
+            QStringLiteral("Refusing to modify protected system directory: '%1'").arg(targetDir));
+    }
+
+    const QString layerBinDir = resolveArchBinDir(layerCacheDir, state.architecture);
+    if (layerBinDir.isEmpty()) {
+        return OperationResult::fail(
+            QStringLiteral("Cached binaries for %1 %2 (%3) were not found in '%4'.")
+                .arg(layerTypeToString(state.layer), state.version,
+                     architectureToString(state.architecture), layerCacheDir));
+    }
+
+    QString pairedBinDir;
+    if (state.layer == LayerType::Vkd3dProton) {
+        pairedBinDir = resolveArchBinDir(pairedDxvkCacheDir, state.architecture);
+        if (pairedBinDir.isEmpty()) {
+            return OperationResult::fail(
+                QStringLiteral("Cached paired %1 %2 (%3) binaries were not found in '%4'.")
+                    .arg(layerTypeToString(state.pairedDxvkLayer), state.pairedDxvkVersion,
+                         architectureToString(state.architecture), pairedDxvkCacheDir));
+        }
+    }
+
+    const LayerIntegrityReport currentReport = verifyInstallation(state);
+    QStringList filesToRepair = currentReport.missingFiles + currentReport.modifiedFiles;
+    if (filesToRepair.isEmpty()) {
+        game.integrity = currentReport;
+        return OperationResult::ok(QStringLiteral("All tracked translation layer files are intact."));
+    }
+
+    int repairedCount = 0;
+    for (const QString& dstPath : filesToRepair) {
+        const QString fileName = QFileInfo(dstPath).fileName();
+        QString srcPath;
+        if (state.layer == LayerType::Vkd3dProton &&
+            fileName.compare(QStringLiteral("dxgi.dll"), Qt::CaseInsensitive) == 0) {
+            srcPath = findFileCaseInsensitive(pairedBinDir, fileName);
+        } else {
+            srcPath = findFileCaseInsensitive(layerBinDir, fileName);
+        }
+        if (srcPath.isEmpty()) {
+            return OperationResult::fail(
+                QStringLiteral("Could not locate '%1' in cached layer directory.").arg(fileName));
+        }
+
+        if (QFileInfo::exists(dstPath) && !QFile::remove(dstPath)) {
+            return OperationResult::fail(
+                QStringLiteral("Failed to replace modified file '%1'.").arg(dstPath));
+        }
+        if (!QFile::copy(srcPath, dstPath)) {
+            return OperationResult::fail(
+                QStringLiteral("Failed to restore '%1' from cache.").arg(dstPath));
+        }
+        state.installedFiles.insert(dstPath, computeFileSha256(dstPath));
+        ++repairedCount;
+    }
+
+    state.installedAt = QDateTime::currentDateTimeUtc();
+    QStringList warnings;
+    if (!m_settingsStore.setInstall(state)) {
+        warnings.append(QStringLiteral("Repaired files, but failed to persist installs.json."));
+    }
+
+    game.installedLayer = state;
+    game.integrity = verifyInstallation(state);
+    return OperationResult::ok(
+        QStringLiteral("Repaired %1 file(s) for %2 %3.")
+            .arg(repairedCount)
+            .arg(layerTypeToString(state.layer), state.version),
+        warnings);
+}
+
+ShaderCacheInfo LayerInstaller::findShaderCacheFiles(const QString& dirPath) {
+    ShaderCacheInfo info;
+    const QDir dir(dirPath);
+    if (dirPath.isEmpty() || !dir.exists()) {
+        return info;
+    }
+
+    const QFileInfoList entries = dir.entryInfoList(QDir::Files | QDir::NoSymLinks);
+    for (const QFileInfo& fi : entries) {
+        const QString lower = fi.fileName().toLower();
+        const bool isCache = lower.endsWith(QStringLiteral(".dxvk-cache")) ||
+                             lower == QStringLiteral("vkd3d-proton.cache") ||
+                             lower == QStringLiteral("vkd3d-proton.cache.write") ||
+                             lower.startsWith(QStringLiteral("mesa_shader_cache"));
+        if (isCache) {
+            info.files.append(QDir::cleanPath(fi.absoluteFilePath()));
+            info.totalBytes += fi.size();
+        }
+    }
+    info.files.sort(Qt::CaseInsensitive);
+    return info;
+}
+
+OperationResult LayerInstaller::clearShaderCache(const QString& dirPath) {
+    if (dirPath.isEmpty() || !QDir(dirPath).exists()) {
+        return OperationResult::fail(QStringLiteral("Target directory does not exist."));
+    }
+    if (isProtectedSystemDirectory(dirPath)) {
+        return OperationResult::fail(
+            QStringLiteral("Refusing to clear shader cache in protected directory: '%1'")
+                .arg(dirPath));
+    }
+
+    const ShaderCacheInfo info = findShaderCacheFiles(dirPath);
+    if (info.files.isEmpty()) {
+        return OperationResult::ok(QStringLiteral("No shader cache files found."));
+    }
+
+    int removed = 0;
+    qint64 freedBytes = 0;
+    QStringList warnings;
+    for (const QString& path : info.files) {
+        const qint64 sz = QFileInfo(path).size();
+        if (QFile::remove(path)) {
+            ++removed;
+            freedBytes += sz;
+        } else {
+            warnings.append(QStringLiteral("Could not delete '%1'.").arg(path));
+        }
+    }
+
+    const double freedMb = static_cast<double>(freedBytes) / (1024.0 * 1024.0);
+    return OperationResult::ok(
+        QStringLiteral("Cleared %1 shader cache file(s) (%2 MB freed).")
+            .arg(removed)
+            .arg(freedMb, 0, 'f', 2),
+        warnings);
 }
 
 } // namespace vkiz

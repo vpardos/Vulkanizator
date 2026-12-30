@@ -7,12 +7,15 @@
  * Supported upstream repositories:
  * - DXVK:          https://api.github.com/repos/doitsujin/dxvk/releases
  * - DXVK-gplasync: https://gitlab.com/api/v4/projects/Ph42oN%2Fdxvk-gplasync/releases
+ * - DXVK-Sarek:    https://api.github.com/repos/pythonlover02/DXVK-Sarek/releases
  * - VKD3D-Proton:  https://api.github.com/repos/HansKristian-Work/vkd3d-proton/releases
  * - Zink (Mesa3D): https://api.github.com/repos/pal1000/mesa-dist-win/releases
  */
 
 #include "core/Types.h"
+#include "core/VulkanDiagnostics.h"
 
+#include <QMap>
 #include <QNetworkAccessManager>
 #include <QObject>
 #include <QString>
@@ -56,6 +59,26 @@ public:
      */
     void downloadAndExtract(const ReleaseInfo& release);
 
+    /** @brief Return the most recently fetched online releases for layer (empty if unfetched). */
+    QVector<ReleaseInfo> fetchedReleases(LayerType layer) const;
+
+    /**
+     * @brief Parse upstream release JSON (GitHub or GitLab depending on layer).
+     */
+    static QVector<ReleaseInfo> parseReleasesJson(LayerType layer, const QByteArray& json);
+
+    /**
+     * @brief Select the newest release newer than currentVersion that is compatible with vulkanReport.
+     *
+     * Skips prereleases unless currentVersion itself contains a prerelease suffix.
+     * @return Pointer into releases, or nullptr if no compatible update is available.
+     */
+    static const ReleaseInfo* findBestCompatibleUpdate(const QVector<ReleaseInfo>& releases,
+                                                       const QString& currentVersion,
+                                                       LayerType layer,
+                                                       const VulkanReport& vulkanReport,
+                                                       const QString& pairedDxvkVersion = {});
+
     /** @brief Return the upstream API URL used for layer. */
     static QUrl releaseApiUrl(LayerType layer);
 
@@ -76,11 +99,12 @@ signals:
                           const QString& message);
 
 private:
-    QVector<ReleaseInfo> parseGitHubReleases(LayerType layer, const QByteArray& json) const;
-    QVector<ReleaseInfo> parseGitLabReleases(LayerType layer, const QByteArray& json) const;
+    static QVector<ReleaseInfo> parseGitHubReleases(LayerType layer, const QByteArray& json);
+    static QVector<ReleaseInfo> parseGitLabReleases(LayerType layer, const QByteArray& json);
 
     QString m_cacheDir;
     QNetworkAccessManager m_network;
+    QMap<LayerType, QVector<ReleaseInfo>> m_remoteReleases;
 };
 
 } // namespace vkiz

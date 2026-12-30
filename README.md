@@ -5,7 +5,7 @@
 <h1 align="center">Vulkanizator</h1>
 
 <p align="center">
-  Lightweight, open-source (GPL-3.0) Windows desktop manager for <strong>DXVK</strong>, <strong>DXVK-gplasync</strong>, <strong>VKD3D-Proton</strong>, and <strong>Zink (Mesa3D)</strong> translation layers.
+  Lightweight, open-source (GPL-3.0) Windows desktop manager for <strong>DXVK</strong>, <strong>DXVK-gplasync</strong>, <strong>DXVK-Sarek</strong>, <strong>VKD3D-Proton</strong>, and <strong>Zink (Mesa3D)</strong> translation layers.
 </p>
 
 <p align="center">
@@ -29,6 +29,7 @@ Grab the single standalone Windows x64 executable (`Vulkanizator-vX.Y.Z-win64.ex
 | --- | --- | --- | --- | --- |
 | **DXVK** | [doitsujin/dxvk](https://github.com/doitsujin/dxvk) | DX8, DX9, DX10, DX11 | `d3d8.dll` (2.4+), `d3d9.dll`, `d3d10core.dll`, `d3d11.dll`, `dxgi.dll` | `dxvk-<ver>/x32/`, `x64/` |
 | **DXVK-gplasync** | [Ph42oN/dxvk-gplasync](https://gitlab.com/Ph42oN/dxvk-gplasync) | DX8, DX9, DX10, DX11 | Same as DXVK + optional `dxvk.conf` (`dxvk.enableAsync = true`) | `dxvk-gplasync-<ver>/x32/`, `x64/` |
+| **DXVK-Sarek** | [pythonlover02/DXVK-Sarek](https://github.com/pythonlover02/DXVK-Sarek) | DX8, DX9, DX10, DX11 (Vulkan 1.1+ GPUs) | `d3d8.dll`, `d3d9.dll`, `d3d10core.dll`, `d3d11.dll`, `dxgi.dll` | `dxvk-sarek-<ver>/x32/`, `x64/` |
 | **VKD3D-Proton** | [HansKristian-Work/vkd3d-proton](https://github.com/HansKristian-Work/vkd3d-proton) | DX12 | `d3d12.dll`, `d3d12core.dll` **+ `dxgi.dll` from DXVK** | `vkd3d-proton-<ver>/x86/`, `x64/` |
 | **Zink (Mesa3D)** | [pal1000/mesa-dist-win](https://github.com/pal1000/mesa-dist-win/releases) | OpenGL | `opengl32.dll`, `libgallium_wgl.dll` (+ `libglapi.dll` if present) | `x86/`, `x64/` |
 
@@ -57,9 +58,11 @@ Note that DXVK, DXVK-gplasync, VKD3D-Proton, and Mesa3D Zink are primarily devel
 
 ## Features
 
-- **Non-Blocking Auto-Detection:** Background `QThread` scanner with live progress bar discovering **Steam** (`libraryfolders.vdf` & `appmanifest_*.acf`), **Epic Games Launcher** (`.item` manifests), and custom scan folders.
-- **PE Executable Inspector:** Safely parses PE32/PE32+ headers and import tables to detect architecture (`x86`/`x64`) and graphics APIs (`d3d8`, `d3d9`, `d3d10`, `d3d11`, `d3d12`, `dxgi`, `opengl32`, `vulkan-1`) without loading entire binaries into memory.
-- **Multi-Vendor Vulkan Pre-Flight Diagnostics:** Dynamically probes `vulkan-1.dll` across **NVIDIA**, **AMD Radeon**, **Intel Arc**, and **Intel iGPUs** and warns before installing incompatible versions (such as DXVK 3.x / VKD3D-Proton 3.x / Mesa3D 25+ Zink on older drivers).
+- **Non-Blocking Multi-Launcher Auto-Detection:** Background `QThread` scanner with live progress bar discovering **Steam**, **Epic Games Launcher**, **GOG Galaxy**, **Ubisoft Connect**, **EA App**, and custom scan folders (each launcher toggleable in Settings), with Unreal Engine `*-Win64-Shipping.exe` prioritization and remembered executable overrides.
+- **PE Executable Inspector:** Safely parses PE32/PE32+ standard and **delay-load** import tables to detect architecture (`x86`/`x64`) and graphics APIs (`d3d8`, `d3d9`, `d3d10`, `d3d11`, `d3d12`, `dxgi`, `opengl32`, `vulkan-1`) without loading entire binaries into memory.
+- **Multi-Vendor Vulkan Pre-Flight Diagnostics & DXVK-Sarek:** Dynamically probes `vulkan-1.dll` across **NVIDIA**, **AMD Radeon**, **Intel Arc**, and **Intel iGPUs**, warns before installing incompatible versions, and automatically recommends **DXVK-Sarek** for Vulkan 1.1/1.2 GPUs.
+- **Visual `dxvk.conf` Editor, Per-Game Env Vars & HUD Test:** Edit `dxvk.conf` without reinstalling (HUD, FPS caps, VSync, latency, async/GPL, preserved custom lines), configure per-game env vars (`DXVK_FILTER_DEVICE_NAME`, `DXVK_HUD`, `VKD3D_CONFIG`, `DXVK_ASYNC`), copy Steam launch options for any layer, and launch directly with **Test with HUD**.
+- **Repair Layer, Update All & Shader Cache:** Verifies tracked DLL integrity via SHA-256 with one-click **Repair Layer**, supports driver-aware **Update All Layers**, and clears `*.dxvk-cache` / `vkd3d-proton.cache` shader caches.
 - **Safe Install / Update / Uninstall / Clean Directory:** Backs up pre-existing DLLs to `<name>.vulkanizator.bak`, tracks installed files with SHA-256 hashes in `%APPDATA%\Vulkanizator\installs.json`, detects untracked/external DLLs, refuses system directories, and restores backups cleanly.
 - **Built-In Log Viewer:** Inspects `*_dxgi.log`, `*_d3d*.log`, `dxvk*.log`, `vkd3d*.log`, and `zink_log.txt` directly in the Game Details panel with actionable error hints.
 - **Release & Cache Manager:** Fetches GitHub and GitLab release APIs, downloads archives with progress reporting, safely extracts `.tar.gz`, `.tar.zst`, `.zip`, and `.7z` archives (zip-slip guarded; `tar.exe` + `7z.exe` fallback).

@@ -1,5 +1,6 @@
 #include "core/ReleaseManager.h"
 
+#include "core/AppUpdateChecker.h"
 #include "core/ArchiveExtractor.h"
 
 #include <QDir>
@@ -23,9 +24,13 @@ bool matchesPrimaryAsset(LayerType layer, const QString& assetName) {
         return lower.startsWith(QStringLiteral("dxvk-")) &&
                !lower.contains(QStringLiteral("native")) &&
                !lower.contains(QStringLiteral("gplasync")) &&
+               !lower.contains(QStringLiteral("sarek")) &&
                lower.endsWith(QStringLiteral(".tar.gz"));
     case LayerType::DxvkGplAsync:
         return lower.contains(QStringLiteral("dxvk-gplasync")) &&
+               lower.endsWith(QStringLiteral(".tar.gz"));
+    case LayerType::DxvkSarek:
+        return lower.startsWith(QStringLiteral("dxvk-sarek")) &&
                lower.endsWith(QStringLiteral(".tar.gz"));
     case LayerType::Vkd3dProton:
         return lower.startsWith(QStringLiteral("vkd3d-proton-")) &&
@@ -103,6 +108,9 @@ QUrl ReleaseManager::releaseApiUrl(LayerType layer) {
     case LayerType::DxvkGplAsync:
         return QUrl(QStringLiteral(
             "https://gitlab.com/api/v4/projects/Ph42oN%2Fdxvk-gplasync/releases?per_page=20"));
+    case LayerType::DxvkSarek:
+        return QUrl(QStringLiteral(
+            "https://api.github.com/repos/pythonlover02/DXVK-Sarek/releases?per_page=20"));
     case LayerType::Vkd3dProton:
         return QUrl(QStringLiteral(
             "https://api.github.com/repos/HansKristian-Work/vkd3d-proton/releases?per_page=20"));
@@ -111,6 +119,44 @@ QUrl ReleaseManager::releaseApiUrl(LayerType layer) {
             "https://api.github.com/repos/pal1000/mesa-dist-win/releases?per_page=20"));
     }
     return {};
+}
+
+QVector<ReleaseInfo> ReleaseManager::fetchedReleases(LayerType layer) const {
+    return m_remoteReleases.value(layer);
+}
+
+QVector<ReleaseInfo> ReleaseManager::parseReleasesJson(LayerType layer, const QByteArray& json) {
+    return (layer == LayerType::DxvkGplAsync) ? parseGitLabReleases(layer, json)
+                                              : parseGitHubReleases(layer, json);
+}
+
+const ReleaseInfo* ReleaseManager::findBestCompatibleUpdate(const QVector<ReleaseInfo>& releases,
+                                                            const QString& currentVersion,
+                                                            LayerType layer,
+                                                            const VulkanReport& vulkanReport,
+                                                            const QString& pairedDxvkVersion) {
+    const bool allowPrerelease = currentVersion.contains(QLatin1Char('-'));
+    const ReleaseInfo* best = nullptr;
+
+    for (const ReleaseInfo& rel : releases) {
+        if (rel.version.isEmpty()) continue;
+        if (rel.isPrerelease && !allowPrerelease) continue;
+        if (!currentVersion.isEmpty() &&
+            AppUpdateChecker::compareVersions(currentVersion, rel.version) >= 0) {
+            continue;
+        }
+        if (vulkanReport.loaderFound && vulkanReport.primaryGpu() != nullptr) {
+            const PreflightResult pf = VulkanDiagnostics::evaluateLayerCompatibility(
+                vulkanReport, layer, rel.version, pairedDxvkVersion);
+            if (!pf.compatible) {
+                continue;
+            }
+        }
+        if (!best || AppUpdateChecker::compareVersions(best->version, rel.version) < 0) {
+            best = &rel;
+        }
+    }
+    return best;
 }
 
 void ReleaseManager::fetchReleases(LayerType layer) {
@@ -126,21 +172,20 @@ void ReleaseManager::fetchReleases(LayerType layer) {
         }
 
         const QByteArray payload = reply->readAll();
-        QVector<ReleaseInfo> releases =
-            (layer == LayerType::DxvkGplAsync) ? parseGitLabReleases(layer, payload)
-                                               : parseGitHubReleases(layer, payload);
+        QVector<ReleaseInfo> releases = parseReleasesJson(layer, payload);
 
         const QStringList cached = cachedVersions(layer);
         for (ReleaseInfo& r : releases) {
             r.isCached = cached.contains(sanitizeVersionName(r.version));
         }
 
+        m_remoteReleases.insert(layer, releases);
         emit releasesFetched(layer, releases, {});
     });
 }
 
 QVector<ReleaseInfo> ReleaseManager::parseGitHubReleases(LayerType layer,
-                                                         const QByteArray& json) const {
+                                                         const QByteArray& json) {
     QVector<ReleaseInfo> out;
     const QJsonDocument doc = QJsonDocument::fromJson(json);
     if (!doc.isArray()) {
@@ -189,7 +234,7 @@ QVector<ReleaseInfo> ReleaseManager::parseGitHubReleases(LayerType layer,
 }
 
 QVector<ReleaseInfo> ReleaseManager::parseGitLabReleases(LayerType layer,
-                                                         const QByteArray& json) const {
+                                                         const QByteArray& json) {
     QVector<ReleaseInfo> out;
     const QJsonDocument doc = QJsonDocument::fromJson(json);
     if (!doc.isArray()) {

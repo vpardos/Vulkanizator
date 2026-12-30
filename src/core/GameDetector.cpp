@@ -29,22 +29,40 @@ int scoreExecutable(const ExecutableInfo& info, const QString& preferredExe,
                     const QString& gameTitle) {
     int score = 0;
     const QString lowerName = info.fileName.toLower();
+    QString lowerPath = info.absolutePath.toLower();
+    lowerPath.replace(QLatin1Char('\\'), QLatin1Char('/'));
 
     if (!preferredExe.isEmpty() && lowerName == preferredExe.toLower()) {
         score += 1000;
     }
     if (!info.detectedApis.isEmpty()) {
         score += 200;
+    } else if (info.fileSize > 0 && info.fileSize < 2 * 1024 * 1024) {
+        // Small executables with zero graphics imports are usually UE/game bootstrappers
+        score -= 90;
     }
     if (info.architecture == Architecture::X64) {
         score += 20;
     }
-    if (lowerName.contains(QStringLiteral("shipping"))) {
-        score += 50;
+    const bool isUnrealShipping =
+        lowerName.endsWith(QStringLiteral("-win64-shipping.exe")) ||
+        lowerName.endsWith(QStringLiteral("-win32-shipping.exe")) ||
+        lowerPath.contains(QStringLiteral("/binaries/win64/")) ||
+        lowerPath.contains(QStringLiteral("/binaries/win32/"));
+    if (isUnrealShipping) {
+        score += 160;
+    } else if (lowerName.contains(QStringLiteral("shipping"))) {
+        score += 80;
+    } else if (lowerPath.contains(QStringLiteral("/bin/x64/")) ||
+               lowerPath.contains(QStringLiteral("/bin/win_x64/")) ||
+               lowerPath.contains(QStringLiteral("/x64/"))) {
+        score += 40;
     }
+
     if (lowerName.contains(QStringLiteral("launcher")) ||
         lowerName.contains(QStringLiteral("config")) ||
-        lowerName.contains(QStringLiteral("settings"))) {
+        lowerName.contains(QStringLiteral("settings")) ||
+        lowerName.contains(QStringLiteral("bootstrap"))) {
         score -= 120;
     }
     if (lowerName.contains(QStringLiteral("benchmark")) ||
@@ -163,7 +181,7 @@ QVector<ExecutableInfo> GameDetector::findCandidateExecutables(const QString& ro
     }
 
     auto walk = [&](auto&& self, const QString& currentDir, int depth) -> void {
-        if (depth > 4) {
+        if (depth > 5) {
             return;
         }
         QDir dir(currentDir);
@@ -204,7 +222,8 @@ QVector<ExecutableInfo> GameDetector::findCandidateExecutables(const QString& ro
     return results;
 }
 
-void GameDetector::pickDefaultExecutable(GameEntry& game, const QString& preferredExe) const {
+void GameDetector::pickDefaultExecutable(GameEntry& game, const QString& preferredExe,
+                                         const QString& rememberedPath) const {
     if (game.executables.isEmpty()) {
         game.selectedExecutable.clear();
         return;
@@ -222,6 +241,17 @@ void GameDetector::pickDefaultExecutable(GameEntry& game, const QString& preferr
                   return scoreExecutable(a, dbPreferred, game.title) >
                          scoreExecutable(b, dbPreferred, game.title);
               });
+
+    if (!rememberedPath.isEmpty()) {
+        const QString rememberedKey = SettingsStore::normalizePathKey(rememberedPath);
+        for (const ExecutableInfo& info : game.executables) {
+            if (SettingsStore::normalizePathKey(info.absolutePath) == rememberedKey) {
+                game.selectedExecutable = info.absolutePath;
+                return;
+            }
+        }
+    }
+
     game.selectedExecutable = game.executables.first().absolutePath;
 }
 
@@ -260,6 +290,12 @@ void GameDetector::enrichGame(GameEntry& game) const {
         }
     }
 
+    if (game.hasInstalledLayer) {
+        game.integrity = LayerInstaller::verifyInstallation(game.installedLayer);
+    } else {
+        game.integrity = LayerIntegrityReport{};
+    }
+
     const QString exeDir =
         game.selectedExecutable.isEmpty()
             ? game.installDir
@@ -269,6 +305,195 @@ void GameDetector::enrichGame(GameEntry& game) const {
         externalDlls.append(QFileInfo(p).fileName());
     }
     game.detectedExternalLayerFiles = externalDlls;
+}
+
+QVector<LauncherGameRecord> GameDetector::discoverGogRecords() const {
+    if (m_hasGogOverride) {
+        return m_gogOverride;
+    }
+    QVector<LauncherGameRecord> out;
+#ifdef Q_OS_WIN
+    QSet<QString> seenDirs;
+    const QStringList roots = {
+        QStringLiteral("HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\GOG.com\\Games"),
+        QStringLiteral("HKEY_LOCAL_MACHINE\\SOFTWARE\\GOG.com\\Games"),
+    };
+    for (const QString& rootKey : roots) {
+        QSettings reg(rootKey, QSettings::NativeFormat);
+        for (const QString& gameId : reg.childGroups()) {
+            reg.beginGroup(gameId);
+            const QString title = reg.value(QStringLiteral("gameName")).toString().trimmed();
+            const QString path = QDir::cleanPath(reg.value(QStringLiteral("path")).toString());
+            const QString exe = reg.value(QStringLiteral("exe")).toString();
+            reg.endGroup();
+
+            if (path.isEmpty() || !QDir(path).exists()) {
+                continue;
+            }
+            const QString dirKey = SettingsStore::normalizePathKey(path);
+            if (seenDirs.contains(dirKey)) {
+                continue;
+            }
+            seenDirs.insert(dirKey);
+
+            LauncherGameRecord rec;
+            rec.id = QStringLiteral("gog:%1").arg(gameId);
+            rec.title = title.isEmpty() ? QDir(path).dirName() : title;
+            rec.source = GameSource::Gog;
+            rec.installDir = path;
+            rec.preferredExe = QFileInfo(exe).fileName();
+            out.append(std::move(rec));
+        }
+    }
+#endif
+    return out;
+}
+
+QVector<LauncherGameRecord> GameDetector::discoverUbisoftRecords() const {
+    if (m_hasUbisoftOverride) {
+        return m_ubisoftOverride;
+    }
+    QVector<LauncherGameRecord> out;
+#ifdef Q_OS_WIN
+    QSet<QString> seenDirs;
+    const QStringList roots = {
+        QStringLiteral("HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Ubisoft\\Launcher\\Installs"),
+        QStringLiteral("HKEY_LOCAL_MACHINE\\SOFTWARE\\Ubisoft\\Launcher\\Installs"),
+    };
+    for (const QString& rootKey : roots) {
+        QSettings reg(rootKey, QSettings::NativeFormat);
+        for (const QString& installId : reg.childGroups()) {
+            reg.beginGroup(installId);
+            const QString path =
+                QDir::cleanPath(reg.value(QStringLiteral("InstallDir")).toString());
+            reg.endGroup();
+
+            if (path.isEmpty() || !QDir(path).exists()) {
+                continue;
+            }
+            const QString dirKey = SettingsStore::normalizePathKey(path);
+            if (seenDirs.contains(dirKey)) {
+                continue;
+            }
+            seenDirs.insert(dirKey);
+
+            LauncherGameRecord rec;
+            rec.id = QStringLiteral("ubisoft:%1").arg(installId);
+            rec.title = QDir(path).dirName();
+            rec.source = GameSource::Ubisoft;
+            rec.installDir = path;
+            out.append(std::move(rec));
+        }
+    }
+#endif
+    return out;
+}
+
+QVector<LauncherGameRecord> GameDetector::discoverEaRecords() const {
+    if (m_hasEaOverride) {
+        return m_eaOverride;
+    }
+    QVector<LauncherGameRecord> out;
+#ifdef Q_OS_WIN
+    QSet<QString> seenDirs;
+    const QStringList roots = {
+        QStringLiteral("HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\EA Games"),
+        QStringLiteral("HKEY_LOCAL_MACHINE\\SOFTWARE\\EA Games"),
+        QStringLiteral("HKEY_LOCAL_MACHINE\\SOFTWARE\\WOW6432Node\\Electronic Arts"),
+    };
+    for (const QString& rootKey : roots) {
+        QSettings reg(rootKey, QSettings::NativeFormat);
+        for (const QString& group : reg.childGroups()) {
+            reg.beginGroup(group);
+            QString path = reg.value(QStringLiteral("Install Dir")).toString();
+            if (path.isEmpty()) {
+                path = reg.value(QStringLiteral("InstallDir")).toString();
+            }
+            const QString displayName =
+                reg.value(QStringLiteral("DisplayName")).toString().trimmed();
+            reg.endGroup();
+
+            path = QDir::cleanPath(path);
+            if (path.isEmpty() || !QDir(path).exists()) {
+                continue;
+            }
+            const QString dirKey = SettingsStore::normalizePathKey(path);
+            if (seenDirs.contains(dirKey)) {
+                continue;
+            }
+            seenDirs.insert(dirKey);
+
+            LauncherGameRecord rec;
+            rec.id = QStringLiteral("ea:%1").arg(dirKey);
+            rec.title = displayName.isEmpty() ? group : displayName;
+            rec.source = GameSource::EaApp;
+            rec.installDir = path;
+            out.append(std::move(rec));
+        }
+    }
+
+    const QDir defaultEaDir(QStringLiteral("C:/Program Files/EA Games"));
+    if (defaultEaDir.exists()) {
+        const QFileInfoList subdirs =
+            defaultEaDir.entryInfoList(QDir::Dirs | QDir::NoDotAndDotDot | QDir::NoSymLinks);
+        for (const QFileInfo& sub : subdirs) {
+            const QString path = QDir::cleanPath(sub.absoluteFilePath());
+            const QString dirKey = SettingsStore::normalizePathKey(path);
+            if (seenDirs.contains(dirKey)) {
+                continue;
+            }
+            seenDirs.insert(dirKey);
+
+            LauncherGameRecord rec;
+            rec.id = QStringLiteral("ea:%1").arg(dirKey);
+            rec.title = sub.fileName();
+            rec.source = GameSource::EaApp;
+            rec.installDir = path;
+            out.append(std::move(rec));
+        }
+    }
+#endif
+    return out;
+}
+
+QVector<GameEntry> GameDetector::materializeLauncherRecords(
+    const QVector<LauncherGameRecord>& records) const {
+    QVector<GameEntry> games;
+    const AppSettings settings = m_settingsStore.loadSettings();
+    for (const LauncherGameRecord& rec : records) {
+        if (rec.installDir.isEmpty() || !QDir(rec.installDir).exists()) {
+            continue;
+        }
+        GameEntry game;
+        game.id = rec.id;
+        game.title = rec.title.isEmpty() ? QDir(rec.installDir).dirName() : rec.title;
+        game.source = rec.source;
+        game.installDir = QDir::cleanPath(rec.installDir);
+        game.executables = findCandidateExecutables(game.installDir, rec.preferredExe);
+        if (game.executables.isEmpty()) {
+            continue;
+        }
+        enrichGame(game);
+        pickDefaultExecutable(game, rec.preferredExe, settings.selectedExecutables.value(game.id));
+        if (game.hasCompatibilityEntry && !game.compatibility.title.isEmpty() &&
+            game.source == GameSource::Ubisoft) {
+            game.title = game.compatibility.title;
+        }
+        games.append(std::move(game));
+    }
+    return games;
+}
+
+QVector<GameEntry> GameDetector::detectGogGames() const {
+    return materializeLauncherRecords(discoverGogRecords());
+}
+
+QVector<GameEntry> GameDetector::detectUbisoftGames() const {
+    return materializeLauncherRecords(discoverUbisoftRecords());
+}
+
+QVector<GameEntry> GameDetector::detectEaAppGames() const {
+    return materializeLauncherRecords(discoverEaRecords());
 }
 
 QVector<GameEntry> GameDetector::detectSteamGames() const {
@@ -491,106 +716,141 @@ QVector<GameEntry> GameDetector::detectAll(const ScanProgressCallback& progressC
         }
     };
 
-    reportProgress(QStringLiteral("Discovering Steam games..."), 0, 0);
-    const QString steamRoot =
-        m_steamRootOverride.isEmpty() ? findSteamInstallDir() : m_steamRootOverride;
-    if (!steamRoot.isEmpty() && !isCancelled()) {
-        QStringList libraryPaths;
-        libraryPaths.append(QDir::cleanPath(steamRoot));
+    const AppSettings settings = m_settingsStore.loadSettings();
 
-        const QString libVdfPath = steamRoot + QStringLiteral("/steamapps/libraryfolders.vdf");
-        VdfNode libRoot;
-        if (SteamVdfParser::parseFile(libVdfPath, libRoot)) {
-            const VdfNode* foldersNode = libRoot.child(QStringLiteral("libraryfolders"));
-            if (!foldersNode) {
-                foldersNode = &libRoot;
-            }
-            for (auto it = foldersNode->children.constBegin();
-                 it != foldersNode->children.constEnd(); ++it) {
-                if (it.value().isObject) {
-                    const QString p = it.value().stringValue(QStringLiteral("path"));
-                    if (!p.isEmpty()) {
-                        const QString clean = QDir::cleanPath(p);
-                        if (!libraryPaths.contains(clean, Qt::CaseInsensitive)) {
-                            libraryPaths.append(clean);
+    if (settings.scanSteam && !isCancelled()) {
+        reportProgress(QStringLiteral("Discovering Steam games..."), 0, 0);
+        const QString steamRoot =
+            m_steamRootOverride.isEmpty() ? findSteamInstallDir() : m_steamRootOverride;
+        if (!steamRoot.isEmpty() && !isCancelled()) {
+            QStringList libraryPaths;
+            libraryPaths.append(QDir::cleanPath(steamRoot));
+
+            const QString libVdfPath = steamRoot + QStringLiteral("/steamapps/libraryfolders.vdf");
+            VdfNode libRoot;
+            if (SteamVdfParser::parseFile(libVdfPath, libRoot)) {
+                const VdfNode* foldersNode = libRoot.child(QStringLiteral("libraryfolders"));
+                if (!foldersNode) {
+                    foldersNode = &libRoot;
+                }
+                for (auto it = foldersNode->children.constBegin();
+                     it != foldersNode->children.constEnd(); ++it) {
+                    if (it.value().isObject) {
+                        const QString p = it.value().stringValue(QStringLiteral("path"));
+                        if (!p.isEmpty()) {
+                            const QString clean = QDir::cleanPath(p);
+                            if (!libraryPaths.contains(clean, Qt::CaseInsensitive)) {
+                                libraryPaths.append(clean);
+                            }
                         }
                     }
                 }
             }
-        }
 
-        QSet<QString> seenAppIds;
-        for (const QString& libPath : libraryPaths) {
-            if (isCancelled()) break;
-            const QDir steamAppsDir(libPath + QStringLiteral("/steamapps"));
-            if (!steamAppsDir.exists()) continue;
-
-            const QFileInfoList manifests = steamAppsDir.entryInfoList(
-                {QStringLiteral("appmanifest_*.acf")}, QDir::Files | QDir::Readable);
-            for (const QFileInfo& mf : manifests) {
+            QSet<QString> seenAppIds;
+            for (const QString& libPath : libraryPaths) {
                 if (isCancelled()) break;
-                VdfNode doc;
-                if (!SteamVdfParser::parseFile(mf.absoluteFilePath(), doc)) continue;
-                const VdfNode* appState = doc.child(QStringLiteral("appstate"));
-                if (!appState) continue;
+                const QDir steamAppsDir(libPath + QStringLiteral("/steamapps"));
+                if (!steamAppsDir.exists()) continue;
 
-                const QString appId = appState->stringValue(QStringLiteral("appid"));
-                const QString name = appState->stringValue(QStringLiteral("name"));
-                const QString installSubdir = appState->stringValue(QStringLiteral("installdir"));
-                if (appId.isEmpty() || name.isEmpty() || installSubdir.isEmpty()) continue;
-                if (seenAppIds.contains(appId) || isSteamUtilityApp(name)) continue;
+                const QFileInfoList manifests = steamAppsDir.entryInfoList(
+                    {QStringLiteral("appmanifest_*.acf")}, QDir::Files | QDir::Readable);
+                for (const QFileInfo& mf : manifests) {
+                    if (isCancelled()) break;
+                    VdfNode doc;
+                    if (!SteamVdfParser::parseFile(mf.absoluteFilePath(), doc)) continue;
+                    const VdfNode* appState = doc.child(QStringLiteral("appstate"));
+                    if (!appState) continue;
 
-                const QString installDir = QDir::cleanPath(
-                    steamAppsDir.absolutePath() + QStringLiteral("/common/") + installSubdir);
-                if (!QDir(installDir).exists()) continue;
+                    const QString appId = appState->stringValue(QStringLiteral("appid"));
+                    const QString name = appState->stringValue(QStringLiteral("name"));
+                    const QString installSubdir =
+                        appState->stringValue(QStringLiteral("installdir"));
+                    if (appId.isEmpty() || name.isEmpty() || installSubdir.isEmpty()) continue;
+                    if (seenAppIds.contains(appId) || isSteamUtilityApp(name)) continue;
 
-                seenAppIds.insert(appId);
+                    const QString installDir = QDir::cleanPath(
+                        steamAppsDir.absolutePath() + QStringLiteral("/common/") + installSubdir);
+                    if (!QDir(installDir).exists()) continue;
+
+                    seenAppIds.insert(appId);
+                    CandidateGame c;
+                    c.id = QStringLiteral("steam:%1").arg(appId);
+                    c.title = name;
+                    c.source = GameSource::Steam;
+                    c.steamAppId = appId;
+                    c.installDir = installDir;
+                    addCandidate(std::move(c));
+                }
+            }
+        }
+    }
+
+    if (settings.scanEpic && !isCancelled()) {
+        reportProgress(QStringLiteral("Discovering Epic Games..."), 0, 0);
+        const QString manifestsDirPath =
+            m_epicManifestsOverride.isEmpty() ? defaultEpicManifestsDir() : m_epicManifestsOverride;
+        const QDir manifestsDir(manifestsDirPath);
+        if (manifestsDir.exists() && !isCancelled()) {
+            QSet<QString> seenApps;
+            const QFileInfoList items = manifestsDir.entryInfoList({QStringLiteral("*.item")},
+                                                                   QDir::Files | QDir::Readable);
+            for (const QFileInfo& item : items) {
+                if (isCancelled()) break;
+                QFile file(item.absoluteFilePath());
+                if (!file.open(QIODevice::ReadOnly)) continue;
+                const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+                if (!doc.isObject()) continue;
+                const QJsonObject obj = doc.object();
+                const QString displayName = obj.value(QStringLiteral("DisplayName")).toString();
+                const QString installLocation =
+                    obj.value(QStringLiteral("InstallLocation")).toString();
+                const QString appName = obj.value(QStringLiteral("AppName")).toString();
+                const QString launchExe = obj.value(QStringLiteral("LaunchExecutable")).toString();
+                if (displayName.isEmpty() || installLocation.isEmpty() || appName.isEmpty())
+                    continue;
+                if (seenApps.contains(appName) || !QDir(installLocation).exists()) continue;
+
+                seenApps.insert(appName);
                 CandidateGame c;
-                c.id = QStringLiteral("steam:%1").arg(appId);
-                c.title = name;
-                c.source = GameSource::Steam;
-                c.steamAppId = appId;
-                c.installDir = installDir;
+                c.id = QStringLiteral("epic:%1").arg(appName);
+                c.title = displayName;
+                c.source = GameSource::Epic;
+                c.epicAppName = appName;
+                c.installDir = QDir::cleanPath(installLocation);
+                c.preferredExe = QFileInfo(launchExe).fileName();
                 addCandidate(std::move(c));
             }
         }
     }
 
-    reportProgress(QStringLiteral("Discovering Epic Games..."), 0, 0);
-    const QString manifestsDirPath =
-        m_epicManifestsOverride.isEmpty() ? defaultEpicManifestsDir() : m_epicManifestsOverride;
-    const QDir manifestsDir(manifestsDirPath);
-    if (manifestsDir.exists() && !isCancelled()) {
-        QSet<QString> seenApps;
-        const QFileInfoList items =
-            manifestsDir.entryInfoList({QStringLiteral("*.item")}, QDir::Files | QDir::Readable);
-        for (const QFileInfo& item : items) {
+    auto appendLauncherRecords = [&](const QVector<LauncherGameRecord>& records) {
+        for (const LauncherGameRecord& rec : records) {
             if (isCancelled()) break;
-            QFile file(item.absoluteFilePath());
-            if (!file.open(QIODevice::ReadOnly)) continue;
-            const QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
-            if (!doc.isObject()) continue;
-            const QJsonObject obj = doc.object();
-            const QString displayName = obj.value(QStringLiteral("DisplayName")).toString();
-            const QString installLocation = obj.value(QStringLiteral("InstallLocation")).toString();
-            const QString appName = obj.value(QStringLiteral("AppName")).toString();
-            const QString launchExe = obj.value(QStringLiteral("LaunchExecutable")).toString();
-            if (displayName.isEmpty() || installLocation.isEmpty() || appName.isEmpty()) continue;
-            if (seenApps.contains(appName) || !QDir(installLocation).exists()) continue;
-
-            seenApps.insert(appName);
+            if (rec.installDir.isEmpty() || !QDir(rec.installDir).exists()) continue;
             CandidateGame c;
-            c.id = QStringLiteral("epic:%1").arg(appName);
-            c.title = displayName;
-            c.source = GameSource::Epic;
-            c.epicAppName = appName;
-            c.installDir = QDir::cleanPath(installLocation);
-            c.preferredExe = QFileInfo(launchExe).fileName();
+            c.id = rec.id;
+            c.title = rec.title.isEmpty() ? QDir(rec.installDir).dirName() : rec.title;
+            c.source = rec.source;
+            c.installDir = QDir::cleanPath(rec.installDir);
+            c.preferredExe = rec.preferredExe;
             addCandidate(std::move(c));
         }
+    };
+
+    if (settings.scanGog && !isCancelled()) {
+        reportProgress(QStringLiteral("Discovering GOG Galaxy games..."), 0, 0);
+        appendLauncherRecords(discoverGogRecords());
+    }
+    if (settings.scanUbisoft && !isCancelled()) {
+        reportProgress(QStringLiteral("Discovering Ubisoft Connect games..."), 0, 0);
+        appendLauncherRecords(discoverUbisoftRecords());
+    }
+    if (settings.scanEaApp && !isCancelled()) {
+        reportProgress(QStringLiteral("Discovering EA App games..."), 0, 0);
+        appendLauncherRecords(discoverEaRecords());
     }
 
-    const AppSettings settings = m_settingsStore.loadSettings();
     if (!settings.customScanDirs.isEmpty() && !isCancelled()) {
         reportProgress(QStringLiteral("Discovering custom folders..."), 0, 0);
         for (const QString& folder : settings.customScanDirs) {
@@ -652,7 +912,9 @@ QVector<GameEntry> GameDetector::detectAll(const ScanProgressCallback& progressC
             game.executables.append(PeInspector::inspectExecutable(c.manualExePath));
         } else {
             game.executables = findCandidateExecutables(c.installDir, c.preferredExe);
-            if (c.source == GameSource::CustomFolder && game.executables.isEmpty()) {
+            if ((c.source == GameSource::CustomFolder || c.source == GameSource::EaApp ||
+                 c.source == GameSource::Ubisoft || c.source == GameSource::Gog) &&
+                game.executables.isEmpty()) {
                 continue;
             }
         }
@@ -661,13 +923,15 @@ QVector<GameEntry> GameDetector::detectAll(const ScanProgressCallback& progressC
         if (const CompatibilityEntry* entry = m_db.matchGame(game)) {
             game.hasCompatibilityEntry = true;
             game.compatibility = *entry;
-            if (c.source == GameSource::Manual && !entry->title.isEmpty()) {
+            if ((c.source == GameSource::Manual || c.source == GameSource::Ubisoft) &&
+                !entry->title.isEmpty()) {
                 game.title = entry->title;
             }
         }
 
         if (c.source != GameSource::Manual) {
-            pickDefaultExecutable(game, c.preferredExe);
+            pickDefaultExecutable(game, c.preferredExe,
+                                  settings.selectedExecutables.value(game.id));
         }
 
         // Attach installed layer state from preloaded map (avoids repeated disk reads)
@@ -706,6 +970,10 @@ QVector<GameEntry> GameDetector::detectAll(const ScanProgressCallback& progressC
                     break;
                 }
             }
+        }
+
+        if (game.hasInstalledLayer) {
+            game.integrity = LayerInstaller::verifyInstallation(game.installedLayer);
         }
 
         const QString inspectDir =

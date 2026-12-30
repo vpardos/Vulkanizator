@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.24)
 
 project(Vulkanizator
-    VERSION 0.1.1
+    VERSION 0.2.0
     DESCRIPTION "Lightweight Qt 6 Windows manager for DXVK, DXVK-gplasync, VKD3D-Proton, and Zink"
     LANGUAGES CXX
 )
@@ -68,6 +68,8 @@ add_library(vulkanizator_core STATIC
     src/core/CompatibilityDatabase.cpp
     src/core/ArchiveExtractor.h
     src/core/ArchiveExtractor.cpp
+    src/core/DxvkConfig.h
+    src/core/DxvkConfig.cpp
     src/core/SettingsStore.h
     src/core/SettingsStore.cpp
     src/core/ReleaseManager.h
@@ -110,6 +112,10 @@ qt_add_executable(vulkanizator
     src/ui/MainWindow.cpp
     src/ui/GameDetailsPanel.h
     src/ui/GameDetailsPanel.cpp
+    src/ui/DxvkConfigDialog.h
+    src/ui/DxvkConfigDialog.cpp
+    src/ui/GameEnvDialog.h
+    src/ui/GameEnvDialog.cpp
     src/ui/InstallLayerDialog.h
     src/ui/InstallLayerDialog.cpp
     src/ui/ReleaseManagerDialog.h

@@ -69,6 +69,34 @@ AppSettings SettingsStore::loadSettings() const {
     const QString theme = obj.value(QStringLiteral("theme")).toString();
     if (!theme.isEmpty()) s.theme = theme;
 
+    s.scanSteam = obj.value(QStringLiteral("scanSteam")).toBool(true);
+    s.scanEpic = obj.value(QStringLiteral("scanEpic")).toBool(true);
+    s.scanGog = obj.value(QStringLiteral("scanGog")).toBool(true);
+    s.scanUbisoft = obj.value(QStringLiteral("scanUbisoft")).toBool(true);
+    s.scanEaApp = obj.value(QStringLiteral("scanEaApp")).toBool(true);
+
+    const QJsonObject selExes = obj.value(QStringLiteral("selectedExecutables")).toObject();
+    for (auto it = selExes.constBegin(); it != selExes.constEnd(); ++it) {
+        if (it.value().isString() && !it.value().toString().isEmpty()) {
+            s.selectedExecutables.insert(it.key(), it.value().toString());
+        }
+    }
+
+    const QJsonObject gameEnvs = obj.value(QStringLiteral("gameEnvVars")).toObject();
+    for (auto it = gameEnvs.constBegin(); it != gameEnvs.constEnd(); ++it) {
+        if (!it.value().isObject()) continue;
+        QMap<QString, QString> envMap;
+        const QJsonObject inner = it.value().toObject();
+        for (auto eit = inner.constBegin(); eit != inner.constEnd(); ++eit) {
+            if (eit.value().isString()) {
+                envMap.insert(eit.key(), eit.value().toString());
+            }
+        }
+        if (!envMap.isEmpty()) {
+            s.gameEnvVars.insert(it.key(), std::move(envMap));
+        }
+    }
+
     return s;
 }
 
@@ -87,6 +115,36 @@ bool SettingsStore::saveSettings(const AppSettings& settings) const {
     obj.insert(QStringLiteral("cacheDir"), settings.cacheDir);
     obj.insert(QStringLiteral("dbSyncUrl"), settings.dbSyncUrl);
     obj.insert(QStringLiteral("theme"), settings.theme);
+
+    obj.insert(QStringLiteral("scanSteam"), settings.scanSteam);
+    obj.insert(QStringLiteral("scanEpic"), settings.scanEpic);
+    obj.insert(QStringLiteral("scanGog"), settings.scanGog);
+    obj.insert(QStringLiteral("scanUbisoft"), settings.scanUbisoft);
+    obj.insert(QStringLiteral("scanEaApp"), settings.scanEaApp);
+
+    QJsonObject selExes;
+    for (auto it = settings.selectedExecutables.constBegin();
+         it != settings.selectedExecutables.constEnd(); ++it) {
+        if (!it.key().isEmpty() && !it.value().isEmpty()) {
+            selExes.insert(it.key(), it.value());
+        }
+    }
+    obj.insert(QStringLiteral("selectedExecutables"), selExes);
+
+    QJsonObject gameEnvs;
+    for (auto it = settings.gameEnvVars.constBegin(); it != settings.gameEnvVars.constEnd(); ++it) {
+        if (it.key().isEmpty() || it.value().isEmpty()) continue;
+        QJsonObject inner;
+        for (auto eit = it.value().constBegin(); eit != it.value().constEnd(); ++eit) {
+            if (!eit.key().trimmed().isEmpty()) {
+                inner.insert(eit.key().trimmed(), eit.value());
+            }
+        }
+        if (!inner.isEmpty()) {
+            gameEnvs.insert(it.key(), inner);
+        }
+    }
+    obj.insert(QStringLiteral("gameEnvVars"), gameEnvs);
 
     QSaveFile file(m_settingsPath);
     if (!file.open(QIODevice::WriteOnly)) {
@@ -197,6 +255,55 @@ bool SettingsStore::removeInstallsInDirectory(const QString& dirPath) const {
         }
     }
     return changed ? saveInstalls(all) : true;
+}
+
+QString SettingsStore::selectedExecutableForGame(const QString& gameId) const {
+    if (gameId.isEmpty()) {
+        return {};
+    }
+    return loadSettings().selectedExecutables.value(gameId);
+}
+
+bool SettingsStore::setSelectedExecutableForGame(const QString& gameId,
+                                                 const QString& executablePath) const {
+    if (gameId.isEmpty()) {
+        return false;
+    }
+    AppSettings s = loadSettings();
+    if (executablePath.trimmed().isEmpty()) {
+        s.selectedExecutables.remove(gameId);
+    } else {
+        s.selectedExecutables.insert(gameId, QDir::cleanPath(executablePath));
+    }
+    return saveSettings(s);
+}
+
+QMap<QString, QString> SettingsStore::envVarsForGame(const QString& gameId) const {
+    if (gameId.isEmpty()) {
+        return {};
+    }
+    return loadSettings().gameEnvVars.value(gameId);
+}
+
+bool SettingsStore::setEnvVarsForGame(const QString& gameId,
+                                      const QMap<QString, QString>& envVars) const {
+    if (gameId.isEmpty()) {
+        return false;
+    }
+    AppSettings s = loadSettings();
+    QMap<QString, QString> cleaned;
+    for (auto it = envVars.constBegin(); it != envVars.constEnd(); ++it) {
+        const QString k = it.key().trimmed();
+        if (!k.isEmpty()) {
+            cleaned.insert(k, it.value());
+        }
+    }
+    if (cleaned.isEmpty()) {
+        s.gameEnvVars.remove(gameId);
+    } else {
+        s.gameEnvVars.insert(gameId, cleaned);
+    }
+    return saveSettings(s);
 }
 
 } // namespace vkiz
